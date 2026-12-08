@@ -1,6 +1,6 @@
 // Aturan penilaian. Ubah angka di sini bila tim mengganti aturan.
 export const BOBOT = { 1: 1, 2: 1, 3: 1.5, 4: 1.5, 5: 2 };
-export const BATAS_DETIK = 45;
+export const BATAS_DETIK = 50;
 export const BONUS_WAKTU = 10;
 export const SYARAT_STREAK = 3;
 export const PENGALI_STREAK = 1.2;
