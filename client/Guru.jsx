@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api.js";
+import { Podium } from "./Siswa.jsx";
+
+const SISWA_KOSONG = { username: "", nama: "", kelas: "4A", password: "" };
+const SOAL_KOSONG = { level: 1, nomor: 11, topik: "", model: "", jawaban: "", terima: "", cards: "", solutions: "1,2,3" };
+
+export default function Guru({ keluar }) {
+  const [tab, setTab] = useState("siswa");
+  const [students, setStudents] = useState([]);
+  const [questions, setQuestions] = useState([]);
+  const [cari, setCari] = useState("");
+  const [level, setLevel] = useState(1);
+  const [form, setForm] = useState(null);
+  const [pesan, setPesan] = useState("");
+
+  const gagal = (e) => (e.status === 401 ? keluar() : setPesan(e.message));
+  const muatSiswa = useCallback(() => api(`/admin/students?search=${encodeURIComponent(cari)}`).then((d) => setStudents(d.students)).catch(gagal), [cari]);
+  const muatSoal = useCallback(() => api("/admin/questions").then((d) => setQuestions(d.questions)).catch(gagal), []);
+  useEffect(() => { muatSiswa(); }, [muatSiswa, tab]);
+  useEffect(() => { muatSoal(); }, [muatSoal, tab]);
+
+  const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const input = (k, label, extra = {}) => <label className="field">{label}<input value={form[k] ?? ""} onChange={ubah(k)} {...extra} /></label>;
+
+  async function simpan(e) {
+    e.preventDefault();
+    const jenis = tab === "siswa" ? "students" : "questions";
+    let body = form;
+    if (tab === "soal") {
+      body = {
+        ...form,
+        terima: form.terima.split("\n").map((s) => s.trim()).filter(Boolean),
+        cards: form.cards.split("\n").map((s) => s.trim()).filter(Boolean),
+        // guru menulis nomor kartu mulai dari 1
+        solutions: form.solutions.split("\n").filter((s) => s.trim()).map((s) => s.split(",").map((n) => Number(n) - 1)),
+      };
+    }
+    try {
+      await api(`/admin/${jenis}${form.id ? `/${form.id}` : ""}`, form.id ? "PUT" : "POST", body);
+      setForm(null); setPesan("Data tersimpan.");
+      tab === "siswa" ? muatSiswa() : muatSoal();
+    } catch (err) { gagal(err); }
+  }
+  async function hapus(jenis, id, nama) {
+    if (!window.confirm(`Hapus ${nama}? Data nilainya ikut terhapus.`)) return;
+    try { await api(`/admin/${jenis}/${id}`, "DELETE"); jenis === "students" ? muatSiswa() : muatSoal(); }
+    catch (err) { gagal(err); }
+  }
+  function unduh() {
+    const aman = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+    const csv = [["Peringkat", "NIS", "Nama", "Kelas", "Rata-rata", "Total poin", "Soal selesai", "Salah"],
+      ...students.map((s) => [s.peringkat, s.username, s.nama, s.kelas, s.rata, s.skor, s.selesai, s.salah])]
+      .map((r) => r.map(aman).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+    a.download = "nilai-monsakun.csv";
+    a.click();
+  }
+
+  return (
+    <div className="dasbor">
+      <nav className="sisi" aria-label="Menu guru">
+        <div className="papan"><small>Ruang</small><b>Guru</b><small>Monsakun</small></div>
+        {[["siswa", "Data Siswa"], ["soal", "Bank Soal"], ["skor", "Peringkat"]].map(([k, l]) => (
+          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); }}>{l}</button>
+        ))}
+        <button onClick={keluar}>Keluar</button>
+      </nav>
+      <main className="isi">
+        <div className="konten lebar">
+          <p role="status">{pesan}</p>
+
+          {form && (
+            <form className="kartu" onSubmit={simpan}>
+              <h2>{form.id ? "Ubah" : "Tambah"} {tab === "siswa" ? "siswa" : "soal"}</h2>
+              {tab === "siswa" ? (
+                <div className="grid">
+                  {input("username", "NIS", { required: true })}{input("nama", "Nama", { required: true })}{input("kelas", "Kelas")}
+                  {input("password", form.id ? "Sandi baru (boleh kosong)" : "Kata sandi (min. 6)", { type: "password", autoComplete: "new-password" })}
+                </div>
+              ) : (
+                <>
+                  <div className="grid">
+                    {input("level", "Level (1-5)", { type: "number", min: 1, max: 5 })}{input("nomor", "Nomor", { type: "number", min: 1 })}
+                    {input("model", "Misi untuk siswa", { required: true })}{input("jawaban", "Jawaban (ditampilkan)", { required: true })}{input("topik", "Topik")}
+                  </div>
+                  <label className="field">Kartu kalimat (satu baris satu kartu, sertakan pengecoh)<textarea rows={7} value={form.cards} onChange={ubah("cards")} /></label>
+                  <label className="field">Isian __ yang diterima, satu baris satu jawaban<textarea rows={3} value={form.terima} onChange={ubah("terima")} /></label>
+                  <label className="field">Kunci susunan: nomor kartu berurutan, satu baris satu susunan benar (contoh 1,2,3)<textarea rows={4} value={form.solutions} onChange={ubah("solutions")} /></label>
+                </>
+              )}
+              <div className="baris"><button className="utama">Simpan</button><button type="button" onClick={() => setForm(null)}>Batal</button></div>
+            </form>
+          )}
+
+          {tab === "siswa" && (
+            <section className="kartu">
+              <div className="baris">
+                <input aria-label="Cari siswa" placeholder="Cari nama, NIS, atau kelas" value={cari} onChange={(e) => setCari(e.target.value)} />
+                <button onClick={() => setForm(SISWA_KOSONG)}>Tambah siswa</button>
+                <button onClick={unduh}>Unduh nilai (CSV)</button>
+              </div>
+              <div className="gulir"><table>
+                <thead><tr><th>#</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Rata-rata</th><th>Total</th><th>Selesai</th><th>Salah</th><th>Aksi</th></tr></thead>
+                <tbody>{students.map((s) => (
+                  <tr key={s.id}><td>{s.peringkat ?? "-"}</td><td>{s.username}</td><td>{s.nama}</td><td>{s.kelas}</td><td>{s.rata}</td><td>{s.skor}</td><td>{s.selesai}</td><td>{s.salah}</td>
+                    <td><button onClick={() => setForm({ ...s, password: "" })}>Ubah</button> <button onClick={() => hapus("students", s.id, s.nama)}>Hapus</button></td></tr>
+                ))}</tbody>
+              </table></div>
+            </section>
+          )}
+
+          {tab === "soal" && (
+            <section className="kartu">
+              <div className="baris">
+                <label>Level <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                  {Array.from({ length: 5 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                </select></label>
+                <button onClick={() => setForm({ ...SOAL_KOSONG, level, nomor: questions.filter((q) => q.level === level).length + 1 })}>Tambah soal</button>
+              </div>
+              <div className="gulir"><table>
+                <thead><tr><th>No</th><th>Misi</th><th>Jawaban</th><th>Kartu</th><th>Salah</th><th>Aksi</th></tr></thead>
+                <tbody>{questions.filter((q) => q.level === level).map((q) => (
+                  <tr key={q.id}><td>{q.nomor}</td><td>{q.model}</td><td>{q.jawaban}</td>
+                    <td><ol>{q.cards.map((c, i) => <li key={i}>{c}</li>)}</ol></td><td>{q.salah}</td>
+                    <td><button onClick={() => setForm({ ...q, terima: q.terima.join("\n"), cards: q.cards.join("\n"), solutions: q.solutions.map((s) => s.map((i) => i + 1).join(",")).join("\n") })}>Ubah</button>{" "}
+                      <button onClick={() => hapus("questions", q.id, `soal nomor ${q.nomor}`)}>Hapus</button></td></tr>
+                ))}</tbody>
+              </table></div>
+            </section>
+          )}
+
+          {tab === "skor" && <Podium ranking={students.map((s) => ({ ...s }))} />}
+        </div>
+      </main>
+    </div>
+  );
+}

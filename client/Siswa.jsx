@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api.js";
+import Game from "./Game.jsx";
+import { RUANG, KARAKTER, gambarRuang, gambarKarakter } from "./tema.js";
+
+const MENU = [
+  ["beranda", "Beranda", "Siap melanjutkan petualangan?"], ["biodata", "Biodata", "Lengkapi datamu dan pilih karakter."],
+  ["ringkasan", "Ringkasan", "Rekap bintang, level, dan skormu."], ["misi", "Misi", "Selesaikan tantangan satu per satu."],
+  ["koleksi", "Koleksi", "Benda yang sudah kamu kumpulkan."], ["skor", "Papan Skor", "Peringkat berdasarkan nilai rata-rata."],
+  ["peta", "Peta Level", "Pilih ruangan yang sudah terbuka."], ["catatan", "Catatan", "Panduan bermain."],
+];
+
+export default function Siswa({ user, setUser, keluar }) {
+  const [page, setPage] = useState("beranda");
+  const [levels, setLevels] = useState([]);
+  const [ranking, setRanking] = useState([]);
+  const [main, setMain] = useState(null);
+  const [error, setError] = useState("");
+
+  const muat = useCallback(() => {
+    Promise.all([api("/levels"), api("/leaderboard")])
+      .then(([a, b]) => { setLevels(a.levels); setRanking(b.ranking); setError(""); })
+      .catch((e) => (e.status === 401 ? keluar() : setError(e.message)));
+  }, []);
+  useEffect(muat, [muat]);
+
+  if (main) {
+    return <Game level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
+      selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
+  }
+
+  const skor = levels.reduce((n, l) => n + l.skor, 0);
+  const tuntas = levels.filter((l) => l.done === l.total).length;
+  const soalSelesai = levels.reduce((n, l) => n + l.done, 0);
+  const totalSoal = levels.reduce((n, l) => n + l.total, 0);
+  const saya = ranking.find((r) => r.id === user.id);
+  const berikut = levels.find((l) => l.terbuka && l.done < l.total) || levels[0];
+  const bintang = levels.reduce((n, l) => n + l.bintang, 0);
+  const rata = soalSelesai ? (skor / soalSelesai).toFixed(1) : "0";
+  const [, judul, sub] = MENU.find((m) => m[0] === page);
+
+  return (
+    <div className="dasbor">
+      <nav className="sisi" aria-label="Menu utama">
+        <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
+        {MENU.map(([k, label]) => (
+          <button key={k} aria-current={page === k ? "page" : undefined} onClick={() => { setPage(k); muat(); }}>{label}</button>
+        ))}
+        <button onClick={keluar}>Keluar</button>
+        <img className="burung" src="/img/owl.png" alt="" />
+        <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
+      </nav>
+      <main className="isi">
+        <header className="banner">
+          <div className="kotak"><h1>{page === "beranda" ? `Selamat datang, ${user.nama}!` : judul}</h1><div>{sub}</div></div>
+          <div className="kotak info">
+            <div>Kelas {user.kelas || "-"}<br />Peringkat #{saya?.peringkat ?? "-"}<br />Rata-rata {rata}</div>
+            <img src={gambarKarakter(user.karakter)} alt="Karaktermu" />
+          </div>
+        </header>
+        <div className="konten">
+          {error && <p className="error" role="alert">{error}</p>}
+
+          {page === "beranda" && berikut && (
+            <section className="mulai" style={{ backgroundImage: `url(${gambarRuang(berikut.level)})` }}>
+              <div>
+                <img src={gambarKarakter(user.karakter)} alt="" />
+                <div className="kotak">
+                  <h2>Mulai Petualangan</h2>
+                  <p>Level {berikut.level} · {RUANG[berikut.level - 1][0]}</p>
+                  <button className="utama" onClick={() => setMain(berikut.level)}>Mulai Level {berikut.level}</button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {page === "biodata" && <Biodata user={user} setUser={setUser} />}
+
+          {page === "ringkasan" && (
+            <section className="kartu">
+              <div className="angka">
+                <div>Bintang<b>{bintang} / {levels.length * 3}</b></div>
+                <div>Level tuntas<b>{tuntas} / {levels.length}</b></div>
+                <div>Soal selesai<b>{soalSelesai} / {totalSoal}</b></div>
+                <div>Total poin<b>{skor}</b></div><div>Rata-rata<b>{rata}</b></div>
+              </div>
+              <table><thead><tr><th>Level</th><th>Soal</th><th>Poin</th><th>Bintang</th></tr></thead>
+                <tbody>{levels.map((l) => (
+                  <tr key={l.level}><td>{l.level}. {RUANG[l.level - 1][0]}</td><td>{l.done}/{l.total}</td><td>{l.skor}</td><td>{"★".repeat(l.bintang) || "-"}</td></tr>
+                ))}</tbody></table>
+            </section>
+          )}
+
+          {page === "misi" && (
+            <section className="kartu">
+              {[["Selesaikan 10 soal pertama", soalSelesai, 10], ["Selesaikan 20 soal agar masuk ranking", soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
+                ["Kumpulkan 12 bintang", bintang, 12], ["Selesaikan semua soal", soalSelesai, totalSoal || 1]].map(([nama, v, max]) => (
+                <div key={nama}>
+                  <div className="baris"><b>{nama}</b><span>{Math.min(v, max)} / {max}</span></div>
+                  <progress value={Math.min(v, max)} max={max} />
+                </div>
+              ))}
+            </section>
+          )}
+
+          {page === "koleksi" && (
+            <section className="kartu koleksi">
+              {[["Buku", "books"], ["Lilin", "candle"], ["Labu", "pumpkin"], ["Tengkorak", "skull"], ["Bulan", "moon"]].map(([nama, f], i) => (
+                <figure key={f} className={tuntas >= i + 1 ? "" : "terkunci"}>
+                  <img src={`/img/i_${f}.png`} alt="" /><figcaption>{nama}<br />{tuntas >= i + 1 ? "Didapat" : `Tuntaskan ${i + 1} level`}</figcaption>
+                </figure>
+              ))}
+            </section>
+          )}
+
+          {page === "skor" && <Podium ranking={ranking} idSaya={user.id} />}
+
+          {page === "peta" && (
+            <div className="peta">
+              {levels.map((l) => (
+                <button key={l.level} disabled={!l.terbuka} onClick={() => setMain(l.level)}>
+                  <img src={gambarRuang(l.level)} alt="" />
+                  <b>Level {l.level} · {RUANG[l.level - 1][0]}</b>
+                  <span>{RUANG[l.level - 1][1]} · {l.terbuka ? `${l.done}/${l.total} soal` : "Terkunci"}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {page === "catatan" && (
+            <section className="kartu">
+              <p><b>Cara bermain.</b> Maju sampai bertemu goblin penjaga.</p>
+              <p><b>Rintangan Monsakun.</b> Susun kartu menjadi cerita sesuai misi, lalu isi bagian yang kosong (__). Ada kartu pengecoh.</p>
+              <p><b>Poin per soal.</b> Benar pada percobaan ke-1: 100, ke-2: 80, ke-3: 60, ke-4 dan seterusnya: 40.</p>
+              <p><b>Bonus waktu.</b> +10 jika benar pada percobaan pertama dalam waktu kurang dari 45 detik.</p>
+              <p><b>Streak.</b> Setelah 3 soal beruntun benar pada percobaan pertama, soal berikutnya dikali 1,2.</p>
+              <p><b>Bobot level.</b> Level 1-2 dikali 1, Level 3-4 dikali 1,5, Level 5 dikali 2.</p>
+              <p><b>Ranking.</b> Nilai rata-rata = total poin dibagi soal selesai. Minimal 20 soal untuk masuk ranking.</p>
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Biodata({ user, setUser }) {
+  const [f, setF] = useState(user);
+  const [pesan, setPesan] = useState("");
+  async function simpan(e) {
+    e.preventDefault();
+    try { const d = await api("/me", "PUT", f); setUser(d.user); setPesan("Biodata tersimpan."); }
+    catch (err) { setPesan(err.message); }
+  }
+  const input = (k, label, bisa = true) => (
+    <label className="field">{label}
+      <input value={f[k] || ""} disabled={!bisa} maxLength={80} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+    </label>
+  );
+  return (
+    <form className="kartu" onSubmit={simpan}>
+      <div className="grid">
+        {input("nama", "Nama")}{input("username", "NIS", false)}{input("kelas", "Kelas", false)}
+        {input("hobi", "Hobi")}{input("cita", "Cita-cita")}{input("pelajaran", "Pelajaran favorit")}
+      </div>
+      <b>Pilih karaktermu</b>
+      <div className="pilih">
+        {KARAKTER.map(([nama], i) => (
+          <button key={nama} type="button" aria-pressed={f.karakter === i} onClick={() => setF({ ...f, karakter: i })}>
+            <img src={gambarKarakter(i)} alt="" />{nama}
+          </button>
+        ))}
+      </div>
+      <button className="utama">Simpan biodata</button>
+      <p role="status">{pesan}</p>
+    </form>
+  );
+}
+
+export function Podium({ ranking, idSaya }) {
+  const juara = ranking.filter((r) => r.layak);
+  const belum = ranking.filter((r) => !r.layak);
+  const baris = (r, ket) => (
+    <div key={r.id} className={r.id === idSaya ? "peringkat saya" : "peringkat"}>
+      <span>{r.peringkat ?? "-"}</span><img src={gambarKarakter(r.karakter)} alt="" /><b>{r.nama}</b><span>{ket}</span>
+    </div>
+  );
+  return (
+    <section className="juara">
+      <h2>Aula Juara</h2>
+      {!juara.length && <p>Belum ada yang menyelesaikan 20 soal. Jadilah yang pertama!</p>}
+      {juara.length > 0 && (
+        <div className="podium">
+          {[1, 0, 2].map((i) => juara[i] ? (
+            <div key={juara[i].id}>
+              <img src={gambarKarakter(juara[i].karakter)} alt="" />
+              <b>{juara[i].nama}</b><span>rata-rata {juara[i].rata}</span>
+              <div className={`balok j${i + 1}`}>{i + 1}</div>
+            </div>
+          ) : <div key={i} />)}
+        </div>
+      )}
+      {juara.slice(3).map((r) => baris(r, `rata-rata ${r.rata}`))}
+      {belum.length > 0 && <p>Belum masuk ranking (kurang dari 20 soal)</p>}
+      {belum.map((r) => baris(r, `${r.selesai}/20 soal`))}
+    </section>
+  );
+}

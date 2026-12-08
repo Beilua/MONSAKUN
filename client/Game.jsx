@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "./api.js";
+import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
+
+export default function Game({ level, karakter, adaLanjut, selesai }) {
+  const [soal, setSoal] = useState(null);
+  const [no, setNo] = useState(0);
+  const [langkah, setLangkah] = useState(0);
+  const [susunan, setSusunan] = useState([]);
+  const [isian, setIsian] = useState("");
+  const [status, setStatus] = useState(null); // keadaan soal dari server
+  const [hasil, setHasil] = useState(null);
+  const [detik, setDetik] = useState(0);
+  const [error, setError] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+  const [seret, setSeret] = useState(null);
+  const awal = useRef(null);
+  const baruDigeser = useRef(false);
+
+  const reset = () => { setLangkah(0); setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
+
+  useEffect(() => {
+    setSoal(null); reset();
+    api(`/levels/${level}/questions`).then((d) => {
+      setSoal(d.questions);
+      const i = d.questions.findIndex((q) => !q.selesai);
+      setNo(i < 0 ? 0 : i);
+    }).catch((e) => setError(e.message));
+  }, [level]);
+
+  const q = soal?.[no];
+  const bertemu = langkah >= 3;
+  const lolos = Boolean(status?.selesai);
+
+  // Saat bertemu goblin, server mencatat waktu mulai.
+  useEffect(() => {
+    if (!q || !bertemu) return undefined;
+    let aktif = true;
+    api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
+      if (!aktif) return;
+      setStatus(r); setDetik(r.detik);
+      if (r.tersusun) setSusunan(r.susunan);
+    }).catch((e) => setError(e.message));
+    return () => { aktif = false; };
+  }, [q?.id, bertemu]);
+
+  useEffect(() => {
+    if (!status || status.selesai) return undefined;
+    const t = setInterval(() => setDetik((d) => d + 1), 1000);
+    return () => clearInterval(t);
+  }, [status?.selesai, Boolean(status)]);
+
+  if (!soal) {
+    return <main className="game"><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
+  }
+  const terakhir = no === soal.length - 1;
+  const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
+
+  // susunan selalu sepanjang jumlah slot; null = kosong
+  const isiSlot = Array.from({ length: q.slot }, (_, k) => susunan[k] ?? null);
+  const lengkap = isiSlot.every((c) => c !== null);
+
+  // Pindahkan kartu ke slot tujuan (null = kembali ke tumpukan). Antar-slot saling bertukar.
+  function pindah(kartu, ke) {
+    setSusunan((lama) => {
+      const s = Array.from({ length: q.slot }, (_, k) => lama[k] ?? null);
+      const dari = s.indexOf(kartu);
+      if (dari >= 0) s[dari] = ke === null ? null : s[ke];
+      if (ke !== null) s[ke] = kartu;
+      return s;
+    });
+    setError("");
+  }
+
+  // Seret dengan pointer events supaya jalan untuk mouse maupun layar sentuh.
+  const target = (x, y) => document.elementFromPoint(x, y)?.closest("[data-slot], [data-tumpukan]");
+  const seretKartu = (kartu) => ({
+    onPointerDown: (e) => {
+      if (e.button > 0 || kartu === null || status.tersusun) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      awal.current = { kartu, x: e.clientX, y: e.clientY, geser: false };
+      baruDigeser.current = false;
+    },
+    onPointerMove: (e) => {
+      const a = awal.current;
+      if (!a || (!a.geser && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 8)) return;
+      a.geser = true;
+      if (e.clientY < 70) window.scrollBy(0, -14);
+      if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+      const t = target(e.clientX, e.clientY);
+      setSeret({ kartu: a.kartu, x: e.clientX, y: e.clientY, atas: t?.dataset.slot !== undefined ? Number(t.dataset.slot) : null });
+    },
+    onPointerUp: (e) => {
+      const a = awal.current;
+      awal.current = null;
+      setSeret(null);
+      if (!a?.geser) return;
+      baruDigeser.current = true; // abaikan klik yang menyusul setelah geser
+      const t = target(e.clientX, e.clientY);
+      if (t) pindah(a.kartu, t.dataset.slot !== undefined ? Number(t.dataset.slot) : null);
+    },
+    onPointerCancel: () => { awal.current = null; setSeret(null); },
+  });
+  // Klik / tombol Enter tetap bisa dipakai sebagai cadangan.
+  const klik = (aksi) => (e) => {
+    if (baruDigeser.current && e.detail > 0) { baruDigeser.current = false; return; }
+    aksi();
+  };
+
+  async function periksa(e) {
+    e?.preventDefault();
+    if (!status.tersusun && !lengkap) return setError("Isi semua kotak dulu.");
+    if (status.tersusun && !isian.trim()) return setError("Isi jawabanmu dulu.");
+    setSibuk(true); setError("");
+    try {
+      const r = await api(`/questions/${q.id}/answer`, "POST", status.tersusun ? { isian } : { susunan: isiSlot });
+      setHasil(r);
+      setStatus((s) => ({ ...s, tersusun: r.tersusun, selesai: r.selesai, salah: r.salah, hasil: r.hasil }));
+      if (r.selesai) setSoal((s) => s.map((x) => (x.id === q.id ? { ...x, selesai: true } : x)));
+    } catch (err) { setError(err.message); }
+    setSibuk(false);
+  }
+  const ke = (i) => { reset(); setNo(i); };
+
+  return (
+    <main className="game">
+      <header className="baris">
+        <button onClick={() => selesai()}>Kembali ke peta</button>
+        <h1>Level {level}: {RUANG[level - 1][0]}</h1>
+        <b>Soal {no + 1} / {soal.length}</b>
+      </header>
+      <div className="panggung">
+        <img className="latar" src={gambarRuang(level)} alt="" />
+        {[0, 1, 2].map((i) => langkah <= i && !lolos && <i key={i} className="permata" style={{ left: `${24 + i * 17}%` }} />)}
+        <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${lolos ? 84 : 4 + langkah * 19}%` }} />
+        {!lolos && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
+      </div>
+
+      {!bertemu && (
+        <div className="kartu baris">
+          <button onClick={() => setLangkah((l) => Math.max(0, l - 1))}>Mundur</button>
+          <button className="utama" onClick={() => setLangkah((l) => l + 1)}>Maju</button>
+          <span>Jelajahi ruangan. Waktu mulai dihitung saat bertemu goblin.</span>
+        </div>
+      )}
+
+      {bertemu && !status && <p role="status">{error || "Goblin muncul..."}</p>}
+
+      {bertemu && status && (
+        <section className="kartu">
+          <div className="baris">
+            <h2>Rintangan Monsakun</h2>
+            {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
+          </div>
+          <p><strong className="model">{q.model}</strong></p>
+          {!status.tersusun && <p>Geser kartu ke kotak. Geser antar kotak untuk menukar urutan.</p>}
+          {isiSlot.map((c, k) => (
+            <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
+              className={`slot${seret?.atas === k ? " atas" : ""}${seret && seret.kartu === c ? " diangkat" : ""}`}
+              {...seretKartu(c)} onClick={klik(() => c !== null && pindah(c, null))}>
+              <b>{k + 1}</b> {c !== null ? q.cards[c] : status.selesai ? "" : "Taruh kartu di sini"}
+            </button>
+          ))}
+          {!status.tersusun && (
+            <>
+              <div className="deretan" data-tumpukan>
+                {q.cards.map((c, i) => !isiSlot.includes(i) && (
+                  <button key={i} type="button" className={`soal${seret?.kartu === i ? " diangkat" : ""}`} {...seretKartu(i)}
+                    onClick={klik(() => { const k = isiSlot.indexOf(null); if (k >= 0) pindah(i, k); })}>{c}</button>
+                ))}
+              </div>
+              <div className="baris">
+                <button className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
+                <button onClick={() => setSusunan([])}>Ulangi susunan</button>
+              </div>
+              {seret && <div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>}
+            </>
+          )}
+          {status.tersusun && !status.selesai && (
+            <form className="baris" onSubmit={periksa}>
+              <label className="field">Isi bagian yang kosong (__)
+                <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
+              </label>
+              <button className="utama" disabled={sibuk}>Periksa jawaban</button>
+            </form>
+          )}
+          <p role="status" className={hasil?.benar ? "benar" : "error"}>{error || hasil?.pesan}</p>
+          {status.selesai && (
+            <>
+              <p>Goblin menyingkir! Jawaban: <b>{status.hasil}</b></p>
+              {hasil?.dasar && (
+                <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
+              )}
+              <div className="baris">
+                {!terakhir && <button className="utama" onClick={() => ke(no + 1)}>Soal berikutnya</button>}
+                {terakhir && belum >= 0 && <button className="utama" onClick={() => ke(belum)}>Kerjakan soal yang terlewat</button>}
+                {terakhir && belum < 0 && (
+                  <button className="utama" onClick={() => selesai(adaLanjut ? level + 1 : null)}>
+                    {adaLanjut ? `Lanjut ke Level ${level + 1}` : "Selesai"}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
