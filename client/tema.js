@@ -1,5 +1,5 @@
 export const RUANG = [
-  ["Aula Bulan", "Lambang dan pecahan senilai"], ["Ruang Lilin", "Menyederhanakan dan membandingkan"],
+  ["Aula Bulan Purnama", "Lambang dan pecahan senilai"], ["Ruang Lilin", "Menyederhanakan dan membandingkan"],
   ["Menara Senja", "Membandingkan pecahan lanjutan"], ["Akar Kuno", "Mengurutkan, menjumlah, mengurang"],
   ["Hutan Kabut", "Soal cerita dan penalaran"],
 ];
