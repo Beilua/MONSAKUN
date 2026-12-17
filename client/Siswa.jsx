@@ -16,6 +16,14 @@ export default function Siswa({ user, setUser, keluar }) {
   const [ranking, setRanking] = useState([]);
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
+  const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+
+  useEffect(() => {
+    if (!konfirmasiKeluar) return;
+    const tutupDenganEscape = (e) => { if (e.key === "Escape") setKonfirmasiKeluar(false); };
+    window.addEventListener("keydown", tutupDenganEscape);
+    return () => window.removeEventListener("keydown", tutupDenganEscape);
+  }, [konfirmasiKeluar]);
 
   const muat = useCallback(() => {
     Promise.all([api("/levels"), api("/leaderboard")])
@@ -44,9 +52,11 @@ export default function Siswa({ user, setUser, keluar }) {
       <nav className="sisi" aria-label="Menu utama">
         <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
         {MENU.map(([k, label]) => (
-          <button key={k} aria-current={page === k ? "page" : undefined} onClick={() => { setPage(k); muat(); }}>{label}</button>
+          <button key={k} className="navigasi-siswa" aria-current={page === k ? "page" : undefined} onClick={() => { setPage(k); muat(); }}>
+            <Ikon nama={k} /><span>{label}</span>
+          </button>
         ))}
-        <button onClick={keluar}>Keluar</button>
+        <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
         <img className="burung" src="/img/owl.png" alt="" />
         <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
       </nav>
@@ -58,7 +68,7 @@ export default function Siswa({ user, setUser, keluar }) {
             <img src={gambarKarakter(user.karakter)} alt="Karaktermu" />
           </div>
         </header>
-        <div className="konten">
+        <div className="konten" key={page}>
           {error && <p className="error" role="alert">{error}</p>}
 
           {page === "beranda" && berikut && (
@@ -140,8 +150,36 @@ export default function Siswa({ user, setUser, keluar }) {
           )}
         </div>
       </main>
+      {konfirmasiKeluar && (
+        <div className="lapisan-dialog" onMouseDown={(e) => { if (e.target === e.currentTarget) setKonfirmasiKeluar(false); }}>
+          <section className="dialog-keluar" role="dialog" aria-modal="true" aria-labelledby="judul-dialog-keluar" aria-describedby="isi-dialog-keluar">
+            <div className="dialog-ornamen"><Ikon nama="keluar" /></div>
+            <h2 id="judul-dialog-keluar">Yakin ingin keluar?</h2>
+            <p id="isi-dialog-keluar">Petualanganmu tersimpan. Kamu bisa masuk lagi kapan saja.</p>
+            <div className="dialog-aksi">
+              <button autoFocus onClick={() => setKonfirmasiKeluar(false)}>Tetap di sini</button>
+              <button className="utama" onClick={keluar}>Ya, keluar</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
+}
+
+function Ikon({ nama }) {
+  const bentuk = {
+    beranda: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
+    biodata: <><circle cx="12" cy="8" r="3" /><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" /></>,
+    ringkasan: <><path d="M4 19V5m0 14h17" /><path d="m7 15 4-4 3 2 5-6" /></>,
+    misi: <><path d="M6 4h12v17l-6-4-6 4z" /><path d="m9 10 2 2 4-4" /></>,
+    koleksi: <><path d="M4 5h16v15H4z" /><path d="M8 5V3h8v2M8 9h8m-8 4h8" /></>,
+    skor: <><path d="M8 4h8v4a4 4 0 0 1-8 0zM12 12v5m-4 3h8" /><path d="M8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4" /></>,
+    peta: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></>,
+    catatan: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7m-7 4h7" /></>,
+    keluar: <><path d="M10 4H5v16h5m4-4 4-4-4-4m4 4H9" /></>,
+  }[nama];
+  return <svg className="ikon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{bentuk}</svg>;
 }
 
 function Biodata({ user, setUser }) {

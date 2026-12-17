@@ -8,3 +8,5 @@ Mulai dari dasbor siswa di [client/Siswa.jsx](client/Siswa.jsx). Gaya tampilan b
 - [ ] **Buat tutorial dengan panduan visual.** Tampilkan setiap langkah menggunakan ilustrasi atau contoh dari permainan, lalu tambahkan keterangan singkat tentang apa yang harus dilakukan siswa.
 - [ ] **Animasikan sprite karakter.** Coba GIF atau sprite sheet untuk animasi saat karakter diam dan berjalan. Pilih format yang paling cocok dengan aset dan kontrol yang sudah ada.
 - [ ] **Tambahkan efek suara.** Gunakan suara pendek saat karakter berjalan, siswa mengeklik, atau siswa mendapat poin. Pastikan klik atau langkah yang beruntun tidak membuat suara bertumpuk hingga mengganggu.
+
+## Sound Effects

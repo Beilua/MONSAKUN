@@ -16,6 +16,11 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
   const [seret, setSeret] = useState(null);
   const awal = useRef(null);
   const baruDigeser = useRef(false);
+  const bunyiBenar = useRef(null);
+  const bunyiPecahanBenar = useRef(null);
+  const bunyiSalah = useRef(null);
+  const bunyiWoosh = useRef(null);
+  const posisiSebelumnya = useRef(null);
 
   const reset = () => { setLangkah(0); setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
 
@@ -31,6 +36,16 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
   const q = soal?.[no];
   const bertemu = langkah >= 3;
   const lolos = Boolean(status?.selesai);
+
+  useEffect(() => {
+    const posisi = lolos ? 84 : 4 + langkah * 19;
+    if (posisiSebelumnya.current !== null && posisiSebelumnya.current !== posisi) {
+      if (!bunyiWoosh.current) bunyiWoosh.current = new Audio("/audio/u_6e5q34wi4n-whoosh-313320.wav");
+      bunyiWoosh.current.currentTime = 0;
+      bunyiWoosh.current.play().catch(() => {});
+    }
+    posisiSebelumnya.current = posisi;
+  }, [langkah, lolos]);
 
   // Saat bertemu goblin, server mencatat waktu mulai.
   useEffect(() => {
@@ -115,6 +130,18 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
     try {
       const r = await api(`/questions/${q.id}/answer`, "POST", status.tersusun ? { isian } : { susunan: isiSlot });
       setHasil(r);
+      if (r.benar) {
+        const audio = status.tersusun ? bunyiPecahanBenar : bunyiBenar;
+        if (!audio.current) audio.current = new Audio(status.tersusun
+          ? "/audio/puyopuyomegafan1234-winner-game-sound-404167.wav"
+          : "/audio/mpircek-c-371145.wav");
+        audio.current.currentTime = 0;
+        audio.current.play().catch(() => {});
+      } else {
+        if (!bunyiSalah.current) bunyiSalah.current = new Audio("/audio/universfield-wrong-answer-126515.wav");
+        bunyiSalah.current.currentTime = 0;
+        bunyiSalah.current.play().catch(() => {});
+      }
       setStatus((s) => ({ ...s, tersusun: r.tersusun, selesai: r.selesai, salah: r.salah, hasil: r.hasil }));
       if (r.selesai) setSoal((s) => s.map((x) => (x.id === q.id ? { ...x, selesai: true } : x)));
     } catch (err) { setError(err.message); }

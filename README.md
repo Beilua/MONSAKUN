@@ -3,9 +3,9 @@
 React (frontend) + API Node.js + Supabase/PostgreSQL (cloud).
 
 ## 1. Coba di komputer sendiri (Node.js 22 atau lebih baru)
-    npm install
-    npm run build
-    npm start
+    npm.cmd install
+    npm.cmd run build
+    npm.cmd start
 Buka http://localhost:3000. Tanpa pengaturan cloud, data tersimpan di data/db-v3.json.
 
 Akun uji coba (hanya mode lokal):
