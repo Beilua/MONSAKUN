@@ -43,11 +43,392 @@ create table if not exists public.sessions (
   expires_at bigint not null check (expires_at > 0)
 );
 
-create unique index if not exists questions_level_nomor_idx on public.questions (level, nomor);
 create unique index if not exists progress_student_question_idx on public.progress (student_id, question_id);
 create index if not exists progress_question_idx on public.progress (question_id);
 create index if not exists sessions_user_idx on public.sessions (user_id);
 create index if not exists sessions_expires_idx on public.sessions (expires_at);
+
+alter table public.users add column if not exists progress_version uuid;
+
+alter table public.questions add column if not exists archived boolean not null default false;
+alter table public.progress add column if not exists snapshot jsonb;
+
+update public.users set kelas = coalesce(nullif(btrim(kelas), ''), '4A')
+  where kelas is distinct from coalesce(nullif(btrim(kelas), ''), '4A');
+update public.users set karakter = 1 where karakter is null;
+alter table public.users alter column kelas set default '4A';
+alter table public.users alter column kelas set not null;
+alter table public.users alter column karakter set not null;
+
+drop index if exists public.questions_level_nomor_idx;
+do $$
+begin
+  if not exists (select 1 from pg_attribute where attrelid = 'public.questions'::regclass
+      and attname = 'kelas' and not attisdropped) then
+    alter table public.questions add column kelas text not null default '4A';
+
+    -- Sebelum migrasi, semua kelas memakai bank yang sama.
+    with mapping as materialized (
+      select q.id, classes.kelas,
+        'legacy-' || encode(sha256(convert_to(char_length(classes.kelas) || ':' || classes.kelas || q.id, 'UTF8')), 'hex') as copy_id
+      from public.questions q cross join (select distinct kelas from public.users where kelas <> '4A') classes
+    ), copied as (
+      insert into public.questions (id, level, nomor, topik, model, jawaban, terima, cards, solutions, kelas, archived)
+        select m.copy_id, q.level, q.nomor, q.topik, q.model, q.jawaban, q.terima, q.cards, q.solutions, m.kelas, q.archived
+        from mapping m join public.questions q on q.id = m.id
+      returning id
+    )
+    update public.progress p set question_id = m.copy_id
+      from mapping m join copied c on c.id = m.copy_id, public.users u
+      where p.question_id = m.id and p.student_id = u.id and u.kelas = m.kelas;
+  end if;
+end
+$$;
+create unique index if not exists questions_kelas_level_nomor_idx
+  on public.questions (kelas, level, nomor) where not archived;
+create index if not exists users_kelas_role_id_idx on public.users (kelas, role, id);
+create index if not exists progress_solved_idx on public.progress (student_id, solved_at desc, question_id desc)
+  where solved_at is not null;
+create index if not exists progress_last_wrong_idx on public.progress (student_id, solved_at desc, question_id desc)
+  where solved_at is not null and wrong > 0;
+
+-- Sebelum ada versi soal, isi snapshot dari konten terakhir yang masih tersedia.
+update public.progress p set snapshot = to_jsonb(q)
+  from public.questions q where p.question_id = q.id and p.snapshot is null;
+alter table public.progress alter column snapshot set not null;
+
+do $$
+begin
+  if exists (select 1 from pg_constraint where conrelid = 'public.progress'::regclass
+      and conname = 'progress_question_id_fkey' and confdeltype = 'c') then
+    alter table public.progress drop constraint progress_question_id_fkey;
+    alter table public.progress add constraint progress_question_id_fkey
+      foreign key (question_id) references public.questions(id) on delete restrict;
+  end if;
+end
+$$;
+
+create or replace function public.normalize_answer(value text)
+returns text language sql immutable set search_path = ''
+as $$
+  select regexp_replace(
+    regexp_replace(
+      regexp_replace(lower(value), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+      '\.[[:space:]]*$', ''),
+    '[[:space:]]*\m(kg|km|bagian|buah|liter|meter)[[:space:]]*$|[[:space:]]+$', '', 'g');
+$$;
+
+create or replace function public.answer_rule_valid(value text)
+returns boolean language plpgsql immutable set search_path = ''
+as $$
+declare
+  normalized text := public.normalize_answer(value);
+  parts text[];
+  lower_bound text[];
+  upper_bound text[];
+  fraction text := '([0-9]+)[[:space:]]*/[[:space:]]*([0-9]+)';
+begin
+  if starts_with(value, 'antara:') then
+    parts := string_to_array(value, ':');
+    if array_length(parts, 1) <> 3 then return false; end if;
+    lower_bound := regexp_match(public.normalize_answer(parts[2]), '^' || fraction || '$');
+    upper_bound := regexp_match(public.normalize_answer(parts[3]), '^' || fraction || '$');
+    return coalesce(lower_bound[2]::numeric > 0 and upper_bound[2]::numeric > 0
+      and lower_bound[1]::numeric * upper_bound[2]::numeric < upper_bound[1]::numeric * lower_bound[2]::numeric, false);
+  end if;
+  if coalesce(normalized, '') = '' then return false; end if;
+  if normalized ~ ('^' || fraction || '(([[:space:]]*[,;][[:space:]]*|[[:space:]]+)' || fraction || ')*$') then
+    return not exists (select 1 from regexp_matches(normalized, fraction, 'g') as matches(pair)
+      where matches.pair[2]::numeric = 0);
+  end if;
+  return true;
+end;
+$$;
+
+create or replace function public.question_format_valid(q jsonb)
+returns boolean
+language plpgsql immutable
+set search_path = ''
+as $$
+declare
+  cards jsonb := q->'cards';
+  allowed jsonb := q->'terima';
+  solutions jsonb := q->'solutions';
+  solution jsonb;
+  expected_slots int;
+begin
+  if q is null or q->>'id' is null or q->>'kelas' is null
+      or char_length(q->>'kelas') not between 1 and 10 or q->>'kelas' <> btrim(q->>'kelas')
+      or coalesce(q->>'model', '') !~ '[^[:space:]]'
+      or coalesce(q->>'jawaban', '') !~ '[^[:space:]]'
+      or jsonb_typeof(q->'level') is distinct from 'number'
+      or q->>'level' !~ '^[1-5]$'
+      or jsonb_typeof(q->'nomor') is distinct from 'number'
+      or q->>'nomor' !~ '^[1-9][0-9]*$'
+      or jsonb_typeof(cards) is distinct from 'array'
+      or jsonb_typeof(allowed) is distinct from 'array'
+      or jsonb_typeof(solutions) is distinct from 'array' then
+    return false;
+  end if;
+  if jsonb_array_length(cards) < 3 or jsonb_array_length(allowed) = 0 or jsonb_array_length(solutions) = 0 then
+    return false;
+  end if;
+  if exists (select 1 from jsonb_array_elements(cards || allowed) value
+      where jsonb_typeof(value) <> 'string' or value #>> '{}' !~ '[^[:space:]]')
+      or (select count(distinct value) from jsonb_array_elements(cards) value) <> jsonb_array_length(cards) then
+    return false;
+  end if;
+  if exists (select 1 from jsonb_array_elements_text(allowed) value where not public.answer_rule_valid(value)) then
+    return false;
+  end if;
+  for solution in select jsonb_array_elements(solutions)
+  loop
+    if jsonb_typeof(solution) <> 'array' then return false; end if;
+    expected_slots := coalesce(expected_slots, jsonb_array_length(solution));
+    if expected_slots < 2 or jsonb_array_length(solution) <> expected_slots
+        or (select count(distinct value) from jsonb_array_elements(solution) value) <> expected_slots then
+      return false;
+    end if;
+    if exists (select 1 from jsonb_array_elements(solution) value where
+        case when jsonb_typeof(value) = 'number' and value::text ~ '^[0-9]+$'
+             then value::text::numeric >= jsonb_array_length(cards) else true end) then
+      return false;
+    end if;
+  end loop;
+  return true;
+end;
+$$;
+
+-- Versi disimpan per siswa karena penilaian bergantung pada riwayat soal siswa.
+create or replace function public.save_progress(
+  expected_password text, expected_version uuid, next_version uuid, progress_row jsonb
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  item public.progress;
+  question public.questions;
+  prior_snapshot jsonb;
+begin
+  select * into item from pg_catalog.jsonb_populate_record(null::public.progress, progress_row);
+
+  select * into question from public.questions where id = item.question_id for share;
+  if not found then
+    return false;
+  end if;
+
+  perform 1 from public.users
+    where id = item.student_id and role = 'siswa' and kelas = question.kelas and password = expected_password
+      and progress_version is not distinct from expected_version
+    for update;
+  if not found then
+    return false;
+  end if;
+
+  select snapshot into prior_snapshot from public.progress
+    where student_id = item.student_id and question_id = item.question_id;
+  if (prior_snapshot is null and (question.archived or item.snapshot is distinct from to_jsonb(question)))
+      or (prior_snapshot is not null and item.snapshot is distinct from prior_snapshot) then
+    return false;
+  end if;
+
+  insert into public.progress (id, student_id, question_id, wrong, score, base, arranged, susunan, started_at, solved_at, snapshot)
+    values (item.id, item.student_id, item.question_id, item.wrong, item.score, item.base,
+      item.arranged, item.susunan, item.started_at, item.solved_at, item.snapshot)
+    on conflict (student_id, question_id) do update set
+      wrong = excluded.wrong, score = excluded.score, base = excluded.base, arranged = excluded.arranged,
+      susunan = excluded.susunan, started_at = excluded.started_at, solved_at = excluded.solved_at;
+  update public.users set progress_version = next_version where id = item.student_id;
+  return true;
+end;
+$$;
+revoke all on function public.save_progress(text, uuid, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.save_progress(text, uuid, uuid, jsonb) to service_role;
+
+create or replace function public.register_student(student_row jsonb, session_row jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  student public.users;
+  session_data public.sessions;
+begin
+  select * into student from pg_catalog.jsonb_populate_record(null::public.users, student_row);
+  select * into session_data from pg_catalog.jsonb_populate_record(null::public.sessions, session_row);
+  insert into public.users (id, role, username, password, nama, kelas, hobi, cita, pelajaran, karakter)
+    values (student.id, 'siswa', student.username, student.password, student.nama,
+      student.kelas, student.hobi, student.cita, student.pelajaran, student.karakter);
+  insert into public.sessions (id, user_id, credential, expires_at)
+    values (session_data.id, student.id, session_data.credential, session_data.expires_at);
+end;
+$$;
+revoke all on function public.register_student(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.register_student(jsonb, jsonb) to service_role;
+
+create table if not exists public.auth_rate_limits (
+  key text primary key,
+  count int not null,
+  expires_at timestamptz not null
+);
+create index if not exists auth_rate_limits_expires_idx on public.auth_rate_limits (expires_at);
+alter table public.auth_rate_limits enable row level security;
+revoke all on public.auth_rate_limits from public, anon, authenticated;
+grant select, insert, update, delete on public.auth_rate_limits to service_role;
+
+create or replace function public.take_rate_limits(rules jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  rule record;
+  bucket public.auth_rate_limits;
+  attempt_time timestamptz;
+begin
+  -- Aplikasi selalu mengirim aturan dalam urutan IP, pasangan IP dan akun, lalu akun.
+  for rule in select * from pg_catalog.jsonb_to_recordset(rules) as r(key text, "limit" int, seconds int)
+  loop
+    attempt_time := pg_catalog.clock_timestamp();
+    insert into public.auth_rate_limits as current (key, count, expires_at)
+      values (rule.key, 1, attempt_time + pg_catalog.make_interval(secs => rule.seconds))
+      on conflict (key) do update set
+        count = case when current.expires_at <= attempt_time then 1 else least(current.count + 1, 1000) end,
+        expires_at = case when current.expires_at <= attempt_time then excluded.expires_at else current.expires_at end
+      where current.expires_at <= attempt_time or rule."limit" = 0 or current.count < rule."limit"
+    returning * into bucket;
+
+    if not found then
+      select * into bucket from public.auth_rate_limits where key = rule.key;
+      return pg_catalog.jsonb_build_object('retry_after',
+        greatest(1, ceil(extract(epoch from (bucket.expires_at - attempt_time)))::int), 'count', bucket.count);
+    end if;
+  end loop;
+  return pg_catalog.jsonb_build_object('retry_after', 0, 'count', coalesce(bucket.count, 0));
+end;
+$$;
+revoke all on function public.take_rate_limits(jsonb) from public, anon, authenticated;
+grant execute on function public.take_rate_limits(jsonb) to service_role;
+
+create or replace function public.prune_rate_limits()
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  delete from public.auth_rate_limits where key in (
+    select key from public.auth_rate_limits where expires_at <= pg_catalog.now()
+    order by expires_at limit 5000 for update skip locked
+  );
+$$;
+revoke all on function public.prune_rate_limits() from public, anon, authenticated;
+grant execute on function public.prune_rate_limits() to service_role;
+
+create or replace function public.game_state(class_name text, student text, target_level int, target_question text)
+returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  with active as materialized (
+    select id, level from public.questions where kelas = class_name and not archived
+  ), selected as materialized (
+    select q.* from public.questions q join active a on a.id = q.id
+      where a.id = target_question or a.level = target_level
+  ), levels as (
+    select a.level, count(*) as total, count(p.solved_at) as done,
+      coalesce(sum(p.score), 0) as skor, coalesce(sum(p.base), 0) as base
+    from active a left join public.progress p
+      on p.student_id = student and p.question_id = a.id and p.solved_at is not null
+    group by a.level
+  ), last_wrong as (
+    select solved_at, question_id from public.progress
+      where student_id = student and solved_at is not null and wrong > 0
+      order by solved_at desc, question_id desc limit 1
+  )
+  select jsonb_build_object(
+    'levels', coalesce((select jsonb_agg(l order by level) from levels l), '[]'),
+    'questions', coalesce((select jsonb_agg(q) from selected q), '[]'),
+    'streak', (select count(*) from public.progress p
+      where p.student_id = student and p.solved_at is not null and
+        (not exists (select 1 from last_wrong) or
+          (p.solved_at, p.question_id) > (select solved_at, question_id from last_wrong))),
+    'progress', coalesce((select jsonb_agg(p) from public.progress p
+      where p.student_id = student and (p.question_id = target_question or p.question_id in (select id from selected))), '[]')
+  );
+$$;
+
+create or replace function public.student_stats(class_name text, query_text text, page_offset int,
+  page_size int, self_id text, public_board boolean, minimum_solved int)
+returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  with totals as (
+    select u.id, u.nama, u.username, u.kelas, u.karakter, count(p.solved_at) as selesai,
+      coalesce(sum(p.score), 0) as skor, coalesce(sum(p.wrong), 0) as salah
+    from public.users u left join public.progress p on p.student_id = u.id
+    where u.role = 'siswa' and u.kelas = class_name group by u.id
+  ), eligible as (
+    select *, coalesce(round(skor::numeric / nullif(selesai, 0), 1), 0) as rata, selesai >= minimum_solved as layak
+    from totals
+  ), ranked as materialized (
+    select *, row_number() over (order by layak desc, case when layak then rata else 0 end desc,
+      selesai desc, rata desc, salah, nama, id) as position
+    from eligible
+  ), page as materialized (
+    select *, case when layak then position end as peringkat from ranked
+      where (public_board and layak) or (not public_board and strpos(lower(nama || ' ' || username || ' ' || kelas), query_text) > 0)
+      order by position offset page_offset limit page_size + 1
+  )
+  select jsonb_build_object(
+    'rows', coalesce((select jsonb_agg(
+      case when public_board then jsonb_build_object('id', id, 'nama', nama, 'karakter', karakter,
+        'peringkat', peringkat, 'rata', rata, 'layak', layak)
+      else to_jsonb(entries) - 'position' end order by position)
+      from (select * from page order by position limit page_size) entries), '[]'),
+    'more', (select count(*) > page_size from page),
+    'me', (select jsonb_build_object('peringkat', case when layak then position end,
+      'selesai', selesai, 'skor', skor, 'rata', rata) from ranked where id = self_id)
+  );
+$$;
+
+create or replace function public.question_stats(class_name text, level_filter int, page_offset int, page_size int)
+returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  with page as materialized (
+    select * from public.questions where kelas = class_name and not archived
+      and (level_filter is null or level = level_filter)
+      order by level, nomor, id offset page_offset limit page_size + 1
+  ), entries as materialized (
+    select * from page order by level, nomor, id limit page_size
+  ), wrong_counts as (
+    select p.question_id, sum(p.wrong) as salah from entries q
+    join public.progress p on p.question_id = q.id
+    join public.users u on u.id = p.student_id and u.kelas = class_name and u.role = 'siswa'
+    group by p.question_id
+  ), results as (
+    select q.*, coalesce(w.salah, 0) as salah
+    from entries q left join wrong_counts w on w.question_id = q.id
+  )
+  select jsonb_build_object('rows', coalesce((select jsonb_agg(r order by level, nomor, id) from results r), '[]'),
+    'more', (select count(*) > page_size from page));
+$$;
+
+create or replace function public.monsakun_ready()
+returns boolean language sql stable set search_path = ''
+as $$ select true; $$;
+
+revoke all on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
+  public.question_stats(text,int,int,int), public.monsakun_ready() from public, anon, authenticated;
+grant execute on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
+  public.question_stats(text,int,int,int), public.monsakun_ready() to service_role;
 
 -- Periksa penulisan baru tanpa menolak baris lama yang dibuat oleh validasi versi sebelumnya.
 do $$
@@ -68,6 +449,53 @@ begin
   end if;
 end
 $$;
+
+-- Validasi data lama dan tampilkan ID baris pertama yang perlu diperbaiki.
+do $$
+declare
+  invalid_id text;
+begin
+  select id into invalid_id from public.users where char_length(kelas) not between 1 and 10
+    or karakter not between 0 and 7 or username !~ '[^[:space:]]' or nama !~ '[^[:space:]]'
+    or password !~ '^[a-f0-9]{32}:[a-f0-9]{64}$' order by id limit 1;
+  if found then raise exception 'Akun tidak valid: %', invalid_id; end if;
+  select id into invalid_id from public.questions where not public.question_format_valid(to_jsonb(questions)) order by id limit 1;
+  if found then raise exception 'Soal tidak valid: %', invalid_id; end if;
+  select p.id into invalid_id from public.progress p
+    join public.questions q on q.id = p.question_id join public.users u on u.id = p.student_id
+    where not public.question_format_valid(p.snapshot) or p.snapshot->>'id' is distinct from p.question_id
+       or p.snapshot->>'kelas' is distinct from q.kelas or u.role <> 'siswa'
+       or (p.solved_at is not null and (p.started_at is null or p.solved_at < p.started_at))
+       or coalesce(p.started_at, 1) < 1
+       or exists (select 1 from jsonb_array_elements(
+         case when jsonb_typeof(p.susunan) = 'array' then p.susunan else '[]' end) value
+         where jsonb_typeof(value) <> 'number' or value::text !~ '^[0-9]+$')
+    order by p.id limit 1;
+  if found then raise exception 'Progres tidak valid: %', invalid_id; end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.users'::regclass and conname = 'users_kelas_check') then
+    alter table public.users add constraint users_kelas_check check (char_length(kelas) between 1 and 10 and kelas = btrim(kelas));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.users'::regclass and conname = 'users_identity_check') then
+    alter table public.users add constraint users_identity_check check (
+      username ~ '[^[:space:]]' and nama ~ '[^[:space:]]' and password ~ '^[a-f0-9]{32}:[a-f0-9]{64}$');
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.questions'::regclass
+      and conname = 'questions_content_check') then
+    alter table public.questions add constraint questions_content_check
+      check (public.question_format_valid(to_jsonb(questions)));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.progress'::regclass
+      and conname = 'progress_snapshot_check') then
+    alter table public.progress add constraint progress_snapshot_check
+      check (public.question_format_valid(snapshot) and snapshot->>'id' = question_id
+        and (solved_at is null or (started_at is not null and solved_at >= started_at)));
+  end if;
+end
+$$;
+
+alter table public.users validate constraint users_karakter_check;
+alter table public.questions validate constraint questions_format_check;
+alter table public.progress validate constraint progress_format_check;
 
 alter table public.users enable row level security;
 alter table public.questions enable row level security;

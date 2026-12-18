@@ -1,24 +1,50 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import { Podium } from "./Siswa.jsx";
+import { Pagination, Podium } from "./Siswa.jsx";
 
-const SISWA_KOSONG = { username: "", nama: "", kelas: "4A", password: "" };
+const SISWA_KOSONG = { username: "", nama: "", password: "" };
 const SOAL_KOSONG = { level: 1, nomor: 11, topik: "", model: "", jawaban: "", terima: "", cards: "", solutions: "1,2,3" };
 
-export default function Guru({ keluar }) {
+export default function Guru({ user, keluar }) {
   const [tab, setTab] = useState("siswa");
   const [students, setStudents] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [cari, setCari] = useState("");
   const [level, setLevel] = useState(1);
+  const [studentPage, setStudentPage] = useState(1);
+  const [questionPage, setQuestionPage] = useState(1);
+  const [loadedQuestionLevel, setLoadedQuestionLevel] = useState(null);
+  const [studentMore, setStudentMore] = useState(false);
+  const [questionMore, setQuestionMore] = useState(false);
   const [form, setForm] = useState(null);
   const [pesan, setPesan] = useState("");
+  const studentRequest = useRef(0);
+  const questionRequest = useRef(0);
 
   const gagal = (e) => (e.status === 401 ? keluar() : setPesan(e.message));
-  const muatSiswa = useCallback(() => api(`/admin/students?search=${encodeURIComponent(cari)}`).then((d) => setStudents(d.students)).catch(gagal), [cari]);
-  const muatSoal = useCallback(() => api("/admin/questions").then((d) => setQuestions(d.questions)).catch(gagal), []);
-  useEffect(() => { muatSiswa(); }, [muatSiswa, tab]);
-  useEffect(() => { muatSoal(); }, [muatSoal, tab]);
+  const muatSiswa = useCallback(async () => {
+    const request = ++studentRequest.current;
+    try {
+      const result = await api(`/admin/students?search=${encodeURIComponent(cari)}&page=${studentPage}`);
+      if (request !== studentRequest.current) return;
+      if (!result.students.length && studentPage > 1) setStudentPage(studentPage - 1);
+      setStudents(result.students);
+      setStudentMore(result.more);
+    } catch (error) { if (request === studentRequest.current) gagal(error); }
+  }, [cari, studentPage]);
+  const muatSoal = useCallback(async () => {
+    const request = ++questionRequest.current;
+    try {
+      const result = await api(`/admin/questions?level=${level}&page=${questionPage}`);
+      if (request !== questionRequest.current) return;
+      if (!result.questions.length && questionPage > 1) setQuestionPage(questionPage - 1);
+      setQuestions(result.questions);
+      setQuestionMore(result.more);
+      setLoadedQuestionLevel(level);
+    } catch (error) { if (request === questionRequest.current) gagal(error); }
+  }, [level, questionPage]);
+  useEffect(() => { if (tab !== "soal") muatSiswa(); }, [muatSiswa, tab]);
+  useEffect(() => { if (tab === "soal") muatSoal(); }, [muatSoal, tab]);
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const input = (k, label, extra = {}) => <label className="field">{label}<input value={form[k] ?? ""} onChange={ubah(k)} {...extra} /></label>;
@@ -43,14 +69,23 @@ export default function Guru({ keluar }) {
     } catch (err) { gagal(err); }
   }
   async function hapus(jenis, id, nama) {
-    if (!window.confirm(`Hapus ${nama}? Data nilainya ikut terhapus.`)) return;
+    const confirm = jenis === "students" ? `Hapus ${nama}? Data nilainya ikut terhapus.` : `Arsipkan ${nama}?`;
+    if (!window.confirm(confirm)) return;
     try { await api(`/admin/${jenis}/${id}`, "DELETE"); jenis === "students" ? muatSiswa() : muatSoal(); }
     catch (err) { gagal(err); }
   }
-  function unduh() {
+  async function unduh() {
+    const semua = [];
+    try {
+      for (let page = 1; ; page++) {
+        const result = await api(`/admin/students?search=${encodeURIComponent(cari)}&page=${page}`);
+        semua.push(...result.students);
+        if (!result.more) break;
+      }
+    } catch (error) { gagal(error); return; }
     const aman = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
     const csv = [["Peringkat", "NIS", "Nama", "Kelas", "Rata-rata", "Total poin", "Soal selesai", "Salah"],
-      ...students.map((s) => [s.peringkat, s.username, s.nama, s.kelas, s.rata, s.skor, s.selesai, s.salah])]
+      ...semua.map((s) => [s.peringkat, s.username, s.nama, s.kelas, s.rata, s.skor, s.selesai, s.salah])]
       .map((r) => r.map(aman).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
@@ -63,7 +98,7 @@ export default function Guru({ keluar }) {
       <nav className="sisi" aria-label="Menu guru">
         <div className="papan"><small>Ruang</small><b>Guru</b><small>Monsakun</small></div>
         {[["siswa", "Data Siswa"], ["soal", "Bank Soal"], ["skor", "Peringkat"]].map(([k, l]) => (
-          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); }}>{l}</button>
+          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); setStudentPage(1); }}>{l}</button>
         ))}
         <button onClick={keluar}>Keluar</button>
       </nav>
@@ -76,7 +111,8 @@ export default function Guru({ keluar }) {
               <h2>{form.id ? "Ubah" : "Tambah"} {tab === "siswa" ? "siswa" : "soal"}</h2>
               {tab === "siswa" ? (
                 <div className="grid">
-                  {input("username", "NIS", { required: true })}{input("nama", "Nama", { required: true })}{input("kelas", "Kelas")}
+                  {input("username", "NIS", { required: true })}{input("nama", "Nama", { required: true })}
+                  <label className="field">Kelas<input value={user.kelas} readOnly /></label>
                   {input("password", form.id ? "Sandi baru (boleh kosong)" : "Kata sandi (min. 6)", { type: "password", autoComplete: "new-password" })}
                 </div>
               ) : (
@@ -97,7 +133,7 @@ export default function Guru({ keluar }) {
           {tab === "siswa" && (
             <section className="kartu">
               <div className="baris">
-                <input aria-label="Cari siswa" placeholder="Cari nama, NIS, atau kelas" value={cari} onChange={(e) => setCari(e.target.value)} />
+                <input aria-label="Cari siswa" placeholder="Cari nama atau NIS" value={cari} onChange={(e) => { setCari(e.target.value); setStudentPage(1); }} />
                 <button onClick={() => setForm(SISWA_KOSONG)}>Tambah siswa</button>
                 <button onClick={unduh}>Unduh nilai (CSV)</button>
               </div>
@@ -108,16 +144,20 @@ export default function Guru({ keluar }) {
                     <td><button onClick={() => setForm({ ...s, password: "" })}>Ubah</button> <button onClick={() => hapus("students", s.id, s.nama)}>Hapus</button></td></tr>
                 ))}</tbody>
               </table></div>
+              <Pagination page={studentPage} more={studentMore} change={setStudentPage} />
             </section>
           )}
 
           {tab === "soal" && (
             <section className="kartu">
               <div className="baris">
-                <label>Level <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                <label>Level <select value={level} onChange={(e) => {
+                  setLevel(Number(e.target.value)); setQuestionPage(1); setLoadedQuestionLevel(null); setForm(null);
+                }}>
                   {Array.from({ length: 5 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
                 </select></label>
-                <button onClick={() => setForm({ ...SOAL_KOSONG, level, nomor: questions.filter((q) => q.level === level).length + 1 })}>Tambah soal</button>
+                <button disabled={loadedQuestionLevel !== level}
+                  onClick={() => setForm({ ...SOAL_KOSONG, level, nomor: questionMore ? "" : Math.max(0, ...questions.map((q) => q.nomor)) + 1 })}>Tambah soal</button>
               </div>
               <div className="gulir"><table>
                 <thead><tr><th>No</th><th>Misi</th><th>Jawaban</th><th>Kartu</th><th>Salah</th><th>Aksi</th></tr></thead>
@@ -125,13 +165,17 @@ export default function Guru({ keluar }) {
                   <tr key={q.id}><td>{q.nomor}</td><td>{q.model}</td><td>{q.jawaban}</td>
                     <td><ol>{q.cards.map((c, i) => <li key={i}>{c}</li>)}</ol></td><td>{q.salah}</td>
                     <td><button onClick={() => setForm({ ...q, terima: q.terima.join("\n"), cards: q.cards.join("\n"), solutions: q.solutions.map((s) => s.map((i) => i + 1).join(",")).join("\n") })}>Ubah</button>{" "}
-                      <button onClick={() => hapus("questions", q.id, `soal nomor ${q.nomor}`)}>Hapus</button></td></tr>
+                      <button onClick={() => hapus("questions", q.id, `soal nomor ${q.nomor}`)}>Arsipkan</button></td></tr>
                 ))}</tbody>
               </table></div>
+              <Pagination page={questionPage} more={questionMore} change={setQuestionPage} />
             </section>
           )}
 
-          {tab === "skor" && <Podium ranking={students.map((s) => ({ ...s }))} />}
+          {tab === "skor" && <>
+            <Podium ranking={students} firstPage={studentPage === 1} />
+            <Pagination page={studentPage} more={studentMore} change={setStudentPage} />
+          </>}
         </div>
       </main>
     </div>

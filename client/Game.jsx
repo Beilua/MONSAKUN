@@ -53,6 +53,7 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
     let aktif = true;
     api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
       if (!aktif) return;
+      if (r.question) setSoal((items) => items.map((item) => item.id === q.id ? r.question : item));
       setStatus(r); setDetik(r.detik);
       if (r.tersusun) setSusunan(r.susunan);
     }).catch((e) => setError(e.message));

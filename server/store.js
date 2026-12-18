@@ -1,9 +1,21 @@
 // Penyimpanan data di Supabase/PostgreSQL atau file lokal.
-import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile, writeFile, rename, mkdir, realpath } from "node:fs/promises";
+import { unlinkSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { isDeepStrictEqual } from "node:util";
+import { validasiDataLokal } from "./data-format.js";
+import { hitungStreak, MIN_SOAL_RANKING } from "./nilai.js";
 
 export class StoreConflict extends Error {}
 export class StoreUnavailable extends Error {}
+export const mutationContext = new AsyncLocalStorage();
+
+function checkMutation() {
+  if (mutationContext.getStore()?.destroyed) {
+    throw new StoreUnavailable("Permintaan sudah terputus.");
+  }
+}
 
 function cloudStore(url, key) {
   const root = `${url.replace(/\/$/, "")}/rest/v1/`;
@@ -13,6 +25,7 @@ function cloudStore(url, key) {
   }
 
   const call = async (path, options = {}) => {
+    checkMutation();
     let res, body;
     try {
       res = await fetch(root + path, {
@@ -38,8 +51,46 @@ function cloudStore(url, key) {
     catch { throw new StoreUnavailable("Respons Supabase bukan JSON."); }
   };
   const query = (where) => new URLSearchParams(Object.entries(where).map(([field, value]) => [field, `eq.${value}`]));
+  async function update(table, where, changes) {
+    const rows = await call(`${table}?${query(where)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(changes),
+    });
+    if (!Array.isArray(rows)) {
+      throw new StoreUnavailable("Respons pembaruan Supabase tidak valid.");
+    }
+    return rows[0] ?? null;
+  }
+  const rpc = (name, args = {}) => call(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
   return {
     nama: "cloud (Supabase)",
+    async ready() {
+      if (await rpc("monsakun_ready") !== true) {
+        throw new StoreUnavailable("Skema Supabase belum siap.");
+      }
+    },
+    gameState: (user, level, questionId) => rpc("game_state", {
+      class_name: user.kelas, student: user.id, target_level: level ?? null, target_question: questionId ?? null,
+    }),
+    studentStats: (kelas, options) => rpc("student_stats", {
+      class_name: kelas, query_text: options.search ?? "", page_offset: options.offset,
+      page_size: options.limit, self_id: options.studentId ?? null, public_board: options.publicBoard ?? false,
+      minimum_solved: MIN_SOAL_RANKING,
+    }),
+    questionStats: (kelas, level, offset, limit) => rpc("question_stats", {
+      class_name: kelas, level_filter: level ?? null, page_offset: offset, page_size: limit,
+    }),
+    async exists(table) {
+      const rows = await call(`${table}?select=id&limit=1`);
+      return rows.length > 0;
+    },
+    async seedQuestions(rows) {
+      await call("questions", {
+        method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify(rows),
+      });
+    },
     async list(table, where = {}) {
       const params = query(where);
       params.set("select", "*");
@@ -65,8 +116,49 @@ function cloudStore(url, key) {
         body: JSON.stringify(rows),
       });
     },
+    updateUser: (where, changes) => update("users", where, changes),
+    updateQuestion: (where, changes) => update("questions", where, changes),
+    async registerStudent(user, session) {
+      await call("rpc/register_student", {
+        method: "POST",
+        body: JSON.stringify({ student_row: user, session_row: session }),
+      });
+    },
+    async takeRateLimits(rules) {
+      const result = await call("rpc/take_rate_limits", {
+        method: "POST",
+        body: JSON.stringify({ rules }),
+      });
+      if (!Number.isInteger(result?.retry_after) || !Number.isInteger(result?.count)) {
+        throw new StoreUnavailable("Respons pembatas percobaan Supabase tidak valid.");
+      }
+      return result;
+    },
+    async removeExpiredRateLimits() {
+      await call("rpc/prune_rate_limits", { method: "POST", body: "{}" });
+    },
+    async saveProgress(user, row, version) {
+      const saved = await call("rpc/save_progress", {
+        method: "POST",
+        body: JSON.stringify({
+          expected_password: user.password,
+          expected_version: user.progress_version ?? null,
+          next_version: version,
+          progress_row: row,
+        }),
+      });
+      if (typeof saved !== "boolean") {
+        throw new StoreUnavailable("Respons penyimpanan progres Supabase tidak valid.");
+      }
+      return saved;
+    },
     async remove(table, where) {
-      await call(`${table}?${query(where)}`, { method: "DELETE" });
+      const params = query(where);
+      params.set("select", "id");
+      const rows = await call(`${table}?${params}`, {
+        method: "DELETE", headers: { Prefer: "return=representation" },
+      });
+      return rows.length > 0;
     },
     async removeExpiredSessions(now) {
       await call(`sessions?expires_at=lte.${now}`, { method: "DELETE" });
@@ -75,6 +167,44 @@ function cloudStore(url, key) {
 }
 
 function fileStore(path) {
+  let queue = Promise.resolve();
+  let closing = false;
+  let ownedLock;
+  const removeLock = () => {
+    if (ownedLock) {
+      unlinkSync(ownedLock);
+      ownedLock = undefined;
+    }
+  };
+  const release = async () => {
+    if (!ownedLock) return;
+    closing = true;
+    await queue;
+    removeLock();
+    process.off("exit", removeLock);
+  };
+  const acquire = async () => {
+    path = resolve(path);
+    await mkdir(dirname(path), { recursive: true });
+    path = await realpath(path).catch(async (error) => {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+      return join(await realpath(dirname(path)), basename(path));
+    });
+    const lock = path + ".lock";
+    try {
+      await writeFile(lock, String(process.pid) + "\n", { flag: "wx", mode: 0o600 });
+    }
+    catch (error) {
+      if (error.code === "EEXIST") {
+        throw new Error(`Data lokal sedang dikunci: ${lock}`);
+      }
+      throw error;
+    }
+    ownedLock = lock;
+    process.once("exit", removeLock);
+  };
   const load = async () => {
     let db;
     try { db = JSON.parse(await readFile(path, "utf8")); }
@@ -90,32 +220,136 @@ function fileStore(path) {
         throw new Error(`Format data lokal tidak valid: ${table}`);
       }
     }
+    validasiDataLokal(db);
     return db;
   };
   let loaded;
   const current = async () => (loaded ??= load());
-  let queue = Promise.resolve();
   const change = (apply) => {
+    if (closing) {
+      return Promise.reject(new StoreUnavailable("Penyimpanan lokal sedang ditutup."));
+    }
+    const queuedAt = performance.now();
     const next = queue.then(async () => {
+      checkMutation();
+      if (performance.now() - queuedAt > 2_000) {
+        throw new StoreUnavailable("Penyimpanan lokal sedang sibuk.");
+      }
       const updated = structuredClone(await current());
-      apply(updated);
+      const result = apply(updated);
+      if (result === null || result === false) {
+        return result;
+      }
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path + ".tmp", JSON.stringify(updated), { mode: 0o600 });
       await rename(path + ".tmp", path);
       loaded = Promise.resolve(updated);
+      return result;
     });
     queue = next.catch(() => {});
     return next;
   };
   const match = (where) => (row) => Object.entries(where).every(([field, value]) => row[field] === value);
-  return {
+  function checkUnique(table, rows, row) {
+    const duplicateUsername = table === "users" && row.username !== undefined
+      && rows.some((other) => other.id !== row.id && other.username === row.username);
+    const duplicateNumber = table === "questions" && !row.archived && row.level !== undefined
+      && rows.some((other) => other.id !== row.id && !other.archived && other.kelas === row.kelas
+        && other.level === row.level && other.nomor === row.nomor);
+    if (duplicateUsername || duplicateNumber) {
+      throw new StoreConflict("23505");
+    }
+  }
+  function update(table, where, changes) {
+    return change((db) => {
+      const row = db[table].find(match(where));
+      if (!row) {
+        return null;
+      }
+      const updated = { ...row, ...changes };
+      checkUnique(table, db[table], updated);
+      Object.assign(row, changes);
+      return structuredClone(row);
+    });
+  }
+  const adapter = {
     nama: `file lokal (${path})`,
+    acquire,
+    release,
+    async exists(table) {
+      return (await current())[table].length > 0;
+    },
+    async gameState(user, level, questionId) {
+      const db = await current();
+      const active = db.questions.filter((q) => q.kelas === user.kelas && !q.archived);
+      const selected = active.filter((q) => q.id === questionId || q.level === level);
+      const ids = new Set(selected.map((q) => q.id));
+      const allProgress = db.progress.filter((p) => p.student_id === user.id);
+      const solved = new Map(allProgress.filter((p) => p.solved_at).map((p) => [p.question_id, p]));
+      const levels = new Map();
+      for (const q of active) {
+        const stats = levels.get(q.level) ?? { level: q.level, total: 0, done: 0, skor: 0, base: 0 };
+        stats.total++;
+        const p = solved.get(q.id);
+        if (p) {
+          stats.done++;
+          stats.skor += p.score;
+          stats.base += p.base;
+        }
+        levels.set(q.level, stats);
+      }
+      return structuredClone({
+        levels: [...levels.values()], questions: selected, streak: hitungStreak(allProgress),
+        progress: allProgress.filter((p) => p.question_id === questionId || ids.has(p.question_id)),
+      });
+    },
+    async studentStats(kelas, { search = "", offset, limit, publicBoard, studentId }) {
+      const db = await current();
+      const students = db.users.filter((u) => u.role === "siswa" && u.kelas === kelas);
+      const totals = new Map(students.map((u) => [u.id, { selesai: 0, skor: 0, salah: 0 }]));
+      for (const p of db.progress) {
+        const total = totals.get(p.student_id);
+        if (total) {
+          total.selesai += Number(Boolean(p.solved_at));
+          total.skor += p.score;
+          total.salah += p.wrong;
+        }
+      }
+      const ranked = students.map(({ id, nama, username, karakter }) => {
+        const { selesai, skor, salah } = totals.get(id);
+        return { id, nama, username, karakter, kelas, selesai, skor, salah,
+          rata: selesai ? Math.round((skor / selesai) * 10) / 10 : 0, layak: selesai >= MIN_SOAL_RANKING };
+      }).sort((a, b) => b.layak - a.layak || (a.layak ? b.rata - a.rata : 0) || b.selesai - a.selesai
+        || b.rata - a.rata || a.salah - b.salah || a.nama.localeCompare(b.nama) || a.id.localeCompare(b.id))
+        .map((r, i) => ({ ...r, peringkat: r.layak ? i + 1 : null }));
+      const filtered = ranked.filter((r) => publicBoard ? r.layak
+        : `${r.nama} ${r.username} ${r.kelas}`.toLowerCase().includes(search));
+      return {
+        rows: filtered.slice(offset, offset + limit), more: filtered.length > offset + limit,
+        me: ranked.find((r) => r.id === studentId) ?? null,
+      };
+    },
+    async questionStats(kelas, level, offset, limit) {
+      const db = await current();
+      const rows = db.questions.filter((q) => q.kelas === kelas && !q.archived && (!level || q.level === level))
+        .sort((a, b) => a.level - b.level || a.nomor - b.nomor);
+      const page = rows.slice(offset, offset + limit);
+      const counts = new Map(page.map((q) => [q.id, 0]));
+      const students = new Set(db.users.filter((u) => u.role === "siswa" && u.kelas === kelas).map((u) => u.id));
+      for (const p of db.progress) {
+        if (counts.has(p.question_id) && students.has(p.student_id)) {
+          counts.set(p.question_id, counts.get(p.question_id) + p.wrong);
+        }
+      }
+      return { rows: structuredClone(page.map((q) => ({ ...q, salah: counts.get(q.id) }))), more: rows.length > offset + limit };
+    },
     async list(table, where = {}) {
       return structuredClone((await current())[table].filter(match(where)));
     },
     async save(table, rows) {
       await change((db) => {
         for (const row of rows) {
+          checkUnique(table, db[table], row);
           const index = db[table].findIndex((existing) => existing.id === row.id);
           if (index < 0) {
             db[table].push(row);
@@ -126,25 +360,70 @@ function fileStore(path) {
         }
       });
     },
-    async remove(table, where) {
+    updateUser: (where, changes) => update("users", where, changes),
+    updateQuestion: (where, changes) => update("questions", where, changes),
+    async registerStudent(user, session) {
       await change((db) => {
+        checkUnique("users", db.users, user);
+        if (db.users.some(match({ id: user.id })) || db.sessions.some(match({ id: session.id }))) {
+          throw new StoreConflict("23505");
+        }
+        db.users.push(user);
+        db.sessions.push({ ...session, user_id: user.id });
+      });
+    },
+    async saveProgress(user, row, version) {
+      return change((db) => {
+        const current = db.users.find(match({ id: user.id, role: "siswa", kelas: user.kelas, password: user.password }));
+        const question = db.questions.find(match({ id: row.question_id }));
+        if (!current || (current.progress_version ?? null) !== (user.progress_version ?? null)
+            || !question || question.kelas !== current.kelas) {
+          return false;
+        }
+        const index = db.progress.findIndex(match({ student_id: user.id, question_id: row.question_id }));
+        if (index < 0) {
+          if (question.archived || !isDeepStrictEqual(question, row.snapshot)) {
+            return false;
+          }
+          db.progress.push(row);
+        }
+        else {
+          if (!isDeepStrictEqual(db.progress[index].snapshot, row.snapshot)) {
+            return false;
+          }
+          db.progress[index] = { ...row, id: db.progress[index].id };
+        }
+        current.progress_version = version;
+        return true;
+      });
+    },
+    async remove(table, where) {
+      return change((db) => {
         const deleted = new Set(db[table].filter(match(where)).map((row) => row.id));
+        if (!deleted.size) {
+          return false;
+        }
+        if (table === "questions" && db.progress.some((row) => deleted.has(row.question_id))) {
+          throw new StoreConflict("23503");
+        }
         db[table] = db[table].filter((row) => !deleted.has(row.id));
         if (table === "users") {
           db.progress = db.progress.filter((row) => !deleted.has(row.student_id));
           db.sessions = db.sessions.filter((row) => !deleted.has(row.user_id));
         }
-        if (table === "questions") {
-          db.progress = db.progress.filter((row) => !deleted.has(row.question_id));
-        }
+        return true;
       });
     },
     async removeExpiredSessions(now) {
       await change((db) => {
-        db.sessions = db.sessions.filter((row) => row.expires_at > now);
+        const active = db.sessions.filter((row) => row.expires_at > now);
+        if (active.length === db.sessions.length) return false;
+        db.sessions = active;
       });
     },
   };
+  adapter.seedQuestions = (rows) => adapter.save("questions", rows);
+  return adapter;
 }
 
 export function createStore(env = process.env) {

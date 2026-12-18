@@ -1,0 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { bacaSiswa, publik } from "./accounts.js";
+import { aturanIsianValid } from "./nilai.js";
+import { bilangan, halaman, teks, wajib } from "./request.js";
+
+export function adminRoutes(route, store) {
+  async function bacaSoal(body, kelas, id) {
+    const level = bilangan(body.level), nomor = bilangan(body.nomor);
+    wajib(Number.isInteger(level) && level >= 1 && level <= 5, "Level harus 1 sampai 5.");
+    wajib(Number.isInteger(nomor) && nomor >= 1 && nomor <= 2147483647, "Nomor soal tidak valid.");
+    const model = teks(body.model, 220, "Misi"), jawaban = teks(body.jawaban, 80, "Jawaban");
+    wajib(model && jawaban, "Misi dan jawaban wajib diisi.");
+    wajib(Array.isArray(body.terima) && body.terima.length, "Isi minimal satu jawaban yang diterima.");
+    const terima = body.terima.map((value) => teks(value, 60, "Isian yang diterima"));
+    wajib(terima.every(aturanIsianValid), "Isian yang diterima tidak valid.");
+    wajib(Array.isArray(body.cards) && body.cards.length >= 3, "Minimal 3 kartu.");
+    const cards = body.cards.map((value) => teks(value, 220, "Kartu"));
+    wajib(cards.every(Boolean) && new Set(cards).size === cards.length, "Kartu tidak boleh kosong atau kembar.");
+    const solutions = body.solutions;
+    wajib(Array.isArray(solutions) && solutions.length && solutions.every((s) =>
+      Array.isArray(s) && s.length >= 2 && s.length === solutions[0].length && new Set(s).size === s.length
+      && s.every((i) => Number.isInteger(i) && i >= 0 && i < cards.length)), "Kunci susunan tidak valid.");
+    const sama = await store.list("questions", { kelas, archived: false, level, nomor });
+    wajib(sama.every((q) => q.id === id), "Nomor soal sudah dipakai di level ini.", 409);
+    return { level, nomor, topik: teks(body.topik ?? "", 80, "Topik"), model, jawaban, terima, cards, solutions };
+  }
+
+  route("GET", "/api/admin/students", "guru", async ({ user, url }) => {
+    const search = teks(url.searchParams.get("search") || "", 80, "Pencarian").toLowerCase();
+    const { rows, more } = await store.studentStats(user.kelas, { ...halaman(url), search });
+    return { students: rows, more };
+  });
+  route("POST", "/api/admin/students", "guru", async ({ user, body }) => {
+    const u = await bacaSiswa(store, body, user.kelas);
+    await store.save("users", [u]);
+    return { user: publik(u) };
+  });
+  route("PUT", "/api/admin/students/:id", "guru", async ({ user, body, params }) => {
+    const where = { id: params[0], role: "siswa", kelas: user.kelas };
+    const [lama] = await store.list("users", where);
+    wajib(lama, "Siswa tidak ditemukan.", 404);
+    const changes = await bacaSiswa(store, body, user.kelas, lama);
+    const u = await store.updateUser(where, changes);
+    wajib(u, "Siswa tidak ditemukan.", 404);
+    return { user: publik(u) };
+  });
+  route("DELETE", "/api/admin/students/:id", "guru", async ({ user, params }) => {
+    const where = { id: params[0], role: "siswa", kelas: user.kelas };
+    wajib(await store.remove("users", where), "Siswa tidak ditemukan.", 404);
+    return { ok: true };
+  });
+  route("GET", "/api/admin/questions", "guru", async ({ user, url }) => {
+    const level = url.searchParams.has("level") ? bilangan(url.searchParams.get("level")) : null;
+    wajib(level === null || (Number.isInteger(level) && level >= 1 && level <= 5), "Level tidak valid.");
+    const { offset, limit } = halaman(url);
+    const { rows, more } = await store.questionStats(user.kelas, level, offset, limit);
+    return { questions: rows, more };
+  });
+  route("POST", "/api/admin/questions", "guru", async ({ user, body }) => {
+    const q = { id: randomUUID(), kelas: user.kelas, archived: false, ...await bacaSoal(body, user.kelas) };
+    await store.save("questions", [q]);
+    return { question: q };
+  });
+  route("PUT", "/api/admin/questions/:id", "guru", async ({ user, body, params }) => {
+    const where = { id: params[0], kelas: user.kelas, archived: false };
+    const changes = await bacaSoal(body, user.kelas, params[0]);
+    const q = await store.updateQuestion(where, changes);
+    wajib(q, "Soal tidak ditemukan.", 404);
+    return { question: q };
+  });
+  route("DELETE", "/api/admin/questions/:id", "guru", async ({ user, params }) => {
+    const where = { id: params[0], kelas: user.kelas, archived: false };
+    wajib(await store.updateQuestion(where, { archived: true }), "Soal tidak ditemukan.", 404);
+    return { ok: true };
+  });
+}

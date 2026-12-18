@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Game from "./Game.jsx";
 import { RUANG, KARAKTER, gambarRuang, gambarKarakter } from "./tema.js";
+import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
 
 const MENU = [
   ["beranda", "Beranda", "Siap melanjutkan petualangan?"], ["biodata", "Biodata", "Lengkapi datamu dan pilih karakter."],
@@ -14,9 +15,13 @@ export default function Siswa({ user, setUser, keluar }) {
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
   const [ranking, setRanking] = useState([]);
+  const [saya, setSaya] = useState(null);
+  const [rankingPage, setRankingPage] = useState(1);
+  const [rankingMore, setRankingMore] = useState(false);
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+  const refresh = useRef(0);
 
   useEffect(() => {
     if (!konfirmasiKeluar) return;
@@ -26,10 +31,16 @@ export default function Siswa({ user, setUser, keluar }) {
   }, [konfirmasiKeluar]);
 
   const muat = useCallback(() => {
-    Promise.all([api("/levels"), api("/leaderboard")])
-      .then(([a, b]) => { setLevels(a.levels); setRanking(b.ranking); setError(""); })
-      .catch((e) => (e.status === 401 ? keluar() : setError(e.message)));
-  }, []);
+    const request = ++refresh.current;
+    Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
+      .then(([a, b]) => {
+        if (request !== refresh.current) return;
+        setLevels(a.levels); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
+      })
+      .catch((e) => {
+        if (request === refresh.current) e.status === 401 ? keluar() : setError(e.message);
+      });
+  }, [rankingPage]);
   useEffect(muat, [muat]);
 
   if (main) {
@@ -37,14 +48,13 @@ export default function Siswa({ user, setUser, keluar }) {
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
   }
 
-  const skor = levels.reduce((n, l) => n + l.skor, 0);
+  const skor = saya?.skor ?? levels.reduce((n, l) => n + l.skor, 0);
   const tuntas = levels.filter((l) => l.done === l.total).length;
   const soalSelesai = levels.reduce((n, l) => n + l.done, 0);
   const totalSoal = levels.reduce((n, l) => n + l.total, 0);
-  const saya = ranking.find((r) => r.id === user.id);
   const berikut = levels.find((l) => l.terbuka && l.done < l.total) || levels[0];
   const bintang = levels.reduce((n, l) => n + l.bintang, 0);
-  const rata = soalSelesai ? (skor / soalSelesai).toFixed(1) : "0";
+  const rata = saya ? saya.rata.toFixed(1) : "0";
   const [, judul, sub] = MENU.find((m) => m[0] === page);
 
   return (
@@ -103,7 +113,7 @@ export default function Siswa({ user, setUser, keluar }) {
 
           {page === "misi" && (
             <section className="kartu">
-              {[["Selesaikan 10 soal pertama", soalSelesai, 10], ["Selesaikan 20 soal agar masuk ranking", soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
+              {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal agar masuk ranking", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
                 ["Kumpulkan 12 bintang", bintang, 12], ["Selesaikan semua soal", soalSelesai, totalSoal || 1]].map(([nama, v, max]) => (
                 <div key={nama}>
                   <div className="baris"><b>{nama}</b><span>{Math.min(v, max)} / {max}</span></div>
@@ -123,7 +133,10 @@ export default function Siswa({ user, setUser, keluar }) {
             </section>
           )}
 
-          {page === "skor" && <Podium ranking={ranking} idSaya={user.id} />}
+          {page === "skor" && <>
+            <Podium ranking={ranking} firstPage={rankingPage === 1} />
+            <Pagination page={rankingPage} more={rankingMore} change={setRankingPage} />
+          </>}
 
           {page === "peta" && (
             <div className="peta">
@@ -142,7 +155,7 @@ export default function Siswa({ user, setUser, keluar }) {
               <p><b>Cara bermain.</b> Maju sampai bertemu goblin penjaga.</p>
               <p><b>Rintangan Monsakun.</b> Susun kartu menjadi cerita sesuai misi, lalu isi bagian yang kosong (__). Ada kartu pengecoh.</p>
               <p><b>Poin per soal.</b> Benar pada percobaan ke-1: 100, ke-2: 80, ke-3: 60, ke-4 dan seterusnya: 40.</p>
-              <p><b>Bonus waktu.</b> +10 jika benar pada percobaan pertama dalam waktu kurang dari 45 detik.</p>
+              <p><b>Bonus waktu.</b> +{BONUS_WAKTU} jika benar pada percobaan pertama dalam waktu kurang dari {BATAS_DETIK} detik.</p>
               <p><b>Streak.</b> Setelah 3 soal beruntun benar pada percobaan pertama, soal berikutnya dikali 1,2.</p>
               <p><b>Bobot level.</b> Level 1-2 dikali 1, Level 3-4 dikali 1,5, Level 5 dikali 2.</p>
               <p><b>Ranking.</b> Nilai rata-rata = total poin dibagi soal selesai. Minimal 20 soal untuk masuk ranking.</p>
@@ -215,22 +228,31 @@ function Biodata({ user, setUser }) {
   );
 }
 
-export function Podium({ ranking, idSaya }) {
+export function Pagination({ page, more, change }) {
+  if (page === 1 && !more) return null;
+  return <nav aria-label="Halaman hasil">
+    <button disabled={page === 1} onClick={() => change(page - 1)}>Sebelumnya</button>
+    <span> Halaman {page} </span>
+    <button disabled={!more} onClick={() => change(page + 1)}>Berikutnya</button>
+  </nav>;
+}
+
+export function Podium({ ranking, firstPage = true }) {
   const juara = ranking.filter((r) => r.layak);
   const belum = ranking.filter((r) => !r.layak);
   const baris = (r, ket) => (
-    <div key={r.id} className={r.id === idSaya ? "peringkat saya" : "peringkat"}>
+    <div key={r.id ?? r.peringkat} className={r.saya ? "peringkat saya" : "peringkat"}>
       <span>{r.peringkat ?? "-"}</span><img src={gambarKarakter(r.karakter)} alt="" /><b>{r.nama}</b><span>{ket}</span>
     </div>
   );
   return (
     <section className="juara">
       <h2>Aula Juara</h2>
-      {!juara.length && <p>Belum ada yang menyelesaikan 20 soal. Jadilah yang pertama!</p>}
-      {juara.length > 0 && (
+      {!juara.length && firstPage && <p>Belum ada yang menyelesaikan 20 soal. Jadilah yang pertama!</p>}
+      {juara.length > 0 && firstPage && (
         <div className="podium">
           {[1, 0, 2].map((i) => juara[i] ? (
-            <div key={juara[i].id}>
+            <div key={juara[i].id ?? juara[i].peringkat}>
               <img src={gambarKarakter(juara[i].karakter)} alt="" />
               <b>{juara[i].nama}</b><span>rata-rata {juara[i].rata}</span>
               <div className={`balok j${i + 1}`}>{i + 1}</div>
@@ -238,7 +260,7 @@ export function Podium({ ranking, idSaya }) {
           ) : <div key={i} />)}
         </div>
       )}
-      {juara.slice(3).map((r) => baris(r, `rata-rata ${r.rata}`))}
+      {juara.slice(firstPage ? 3 : 0).map((r) => baris(r, `rata-rata ${r.rata}`))}
       {belum.length > 0 && <p>Belum masuk ranking (kurang dari 20 soal)</p>}
       {belum.map((r) => baris(r, `${r.selesai}/20 soal`))}
     </section>

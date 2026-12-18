@@ -1,7 +1,8 @@
 // Aturan penilaian. Ubah angka di sini bila tim mengganti aturan.
+import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
+
+export { BATAS_DETIK, BONUS_WAKTU };
 export const BOBOT = { 1: 1, 2: 1, 3: 1.5, 4: 1.5, 5: 2 };
-export const BATAS_DETIK = 50;
-export const BONUS_WAKTU = 10;
 export const SYARAT_STREAK = 3;
 export const PENGALI_STREAK = 1.2;
 export const MIN_SOAL_RANKING = 20;
@@ -16,7 +17,8 @@ export function hitungPoin({ salah, detik, streakSebelumnya, level }) {
 
 // Berapa soal terakhir berturut-turut yang benar pada percobaan pertama.
 export function hitungStreak(progress) {
-  const selesai = progress.filter((p) => p.solved_at).sort((a, b) => b.solved_at - a.solved_at);
+  const selesai = progress.filter((p) => p.solved_at).sort((a, b) =>
+    b.solved_at - a.solved_at || Number(b.question_id > a.question_id) - Number(a.question_id > b.question_id));
   const putus = selesai.findIndex((p) => p.wrong > 0);
   return putus < 0 ? selesai.length : putus;
 }
