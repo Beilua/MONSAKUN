@@ -6,9 +6,11 @@ React (frontend) + API Node.js + Supabase/PostgreSQL (cloud).
 Salin `.env.example` menjadi `.env`. Isi `ADMIN_PASSWORD` (12–256 karakter) untuk membuat akun guru pada instalasi baru. Nama pengguna guru mengikuti `ADMIN_USER`.
 
     npm install
+    npm run build
     npm start
 
     npm.cmd install
+    npm.cmd run build
     npm.cmd start
 Buka http://127.0.0.1:3000. Mode lokal mengikat server ke alamat loopback dan menyimpan data di `data/db-v3.json`.
 
@@ -20,7 +22,7 @@ Jika data lama masih memakai sandi guru demo, atur `ADMIN_USER` sesuai akun lama
 
 Satu proses dapat membuka setiap file data lokal. Jika proses berhenti paksa dan meninggalkan file `.lock`, periksa PID di dalamnya. Hapus file kunci hanya setelah memastikan proses pemilik sudah berhenti.
 
-`npm start` membangun ulang aset frontend di `dist/` sebelum server menyala. Saat server sudah berjalan, jalankan `npm run build` setelah mengubah frontend, lalu muat ulang halaman. Folder `dist/` adalah hasil build lokal dan diabaikan Git.
+Setelah mengubah file di folder client/, jalankan lagi `npm run build`.
 
 ## 2. Simpan data di cloud (Supabase)
 1. Buat proyek di supabase.com.
@@ -39,13 +41,13 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 ### Kelas dan riwayat penilaian
 
 - Guru hanya melihat dan mengelola siswa serta soal di kelasnya. `ADMIN_CLASS` menentukan kelas akun guru dan bank soal pada instalasi baru. `REGISTRATION_CLASS` menentukan kelas pendaftaran mandiri dan mengikuti `ADMIN_CLASS` jika kosong. Formulir siswa tidak dapat memilih kelasnya.
-- Migrasi mempertahankan label kelas yang sudah terisi dan memasukkan akun tanpa kelas ke `4A`. Setiap kelas lama mendapat salinan bank soal bersama, dengan progres siswa ditautkan ke salinan kelasnya. Periksa penugasan guru sebelum membuka akses. Untuk kelas baru setelah migrasi, operator menetapkan `users.kelas` akun guru dan menyediakan bank soal dengan `questions.kelas` yang sama.
+- Migrasi mempertahankan label kelas yang sudah terisi. Akun tanpa kelas dan bank soal lama masuk `4A`. Jika database memuat beberapa kelas, periksa penugasan guru sebelum membuka akses. Untuk kelas tambahan, operator menetapkan `users.kelas` akun guru dan menyediakan bank soal dengan `questions.kelas` yang sama. Kelas tambahan tidak otomatis mendapat salinan bank soal lama.
 - Siswa yang sudah memulai soal tetap melihat dan dinilai dengan versi saat memulai. Mengarsipkan soal menghapusnya dari daftar aktif dan syarat membuka level. Nilai yang sudah diperoleh tetap dihitung di peringkat. Versi soal sebelum migrasi hanya tersedia sejauh kontennya masih tersimpan.
 
 ## 3. Online-kan (contoh: Render, Web Service)
-- Unggah sumber ke GitHub (`.env`, varian `.env.*` selain `.env.example`, `data/`, dan `dist/` diabaikan Git).
+- Unggah folder ke GitHub (.env dan data/ sudah diabaikan .gitignore)
 - Build command: `npm install && npm run build`
-- Start command: `node server/index.js`
+- Start command: `npm start`
 - Environment: semua isi .env ditambah NODE_ENV=production
 - Gunakan `GET /readyz` untuk probe readiness. `GET /healthz` menandakan proses HTTP hidup. Saat penyimpanan cloud belum siap, API merespons `503` dan server mencoba lagi dengan jeda bertahap hingga 15 detik. Pembersihan sesi berjalan di latar belakang.
 
@@ -53,11 +55,11 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - 5 level x 10 soal (dari spreadsheet bank soal pecahan). Level terbuka setelah level sebelumnya tuntas.
 - Tiap soal: susun kartu (3 atau 4 slot), lalu isi bagian __.
 - Poin dasar 100 / 80 / 60 / 40 sesuai percobaan. Salah susunan maupun salah isian dihitung.
-- +10 bila benar pada percobaan pertama dalam waktu kurang dari 50 detik (dicatat server sejak bertemu goblin). Tepat 50 detik tidak mendapat bonus.
+- +10 bila benar pada percobaan pertama di bawah 45 detik (waktu dicatat server sejak bertemu goblin).
 - x1,2 bila 3 soal sebelumnya beruntun benar pada percobaan pertama.
 - Bobot level: 1-2 x1, 3-4 x1,5, 5 x2.
 - Ranking: rata-rata poin per soal, minimal 20 soal. Seri: soal selesai terbanyak, lalu salah tersedikit.
-- Batas dan bonus waktu dipakai bersama oleh server dan antarmuka dari `shared/scoring.js`. Aturan penilaian lain ada di `server/nilai.js`.
+- Angka aturan ada di `server/nilai.js`.
 
 ## Daftar API
 | Method | Alamat | Akses |
@@ -77,7 +79,7 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 
 ## Struktur
 - client/ : React (Login, Siswa, Game, Guru)
-- server/ : `index.js` (entry point), `startup.js` (inisialisasi), `app.js` (HTTP), `auth.js`, `accounts.js`, `game.js`, `admin.js`, `store.js` (penyimpanan), dan `soal.js` (bank soal awal)
+- server/ : index.js (API), store.js (penyimpanan), soal.js (bank soal awal)
 - test/ : `npm test` menguji API dengan file lokal sementara dan kontrak penyimpanan dengan server REST tiruan
 
 ## Batasan
