@@ -125,10 +125,10 @@ export default function Siswa({ user, setUser, keluar }) {
   const [, judul, sub] = MENU.find((m) => m[0] === page);
 
   return (
-    <div className="dasbor beranda-piksel">
+    <div className="dasbor beranda-piksel" data-page={page}>
       <Sidebar page={page} buka={buka} logout={() => setKonfirmasiKeluar(true)} />
       <main className="isi">
-        <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
+        {page === "peta" ? <h1 className="map-title">{judul}</h1> : <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
           {PAGE_ART[page] && <img className="chapter-art" src={`/img/i_${PAGE_ART[page]}.png`} alt="" />}
           <div className="kotak"><h1>{page === "beranda" ? `Selamat datang, ${user.nama}!` : judul}</h1><div>{sub}</div></div>
           <div className="kotak info">
@@ -136,7 +136,7 @@ export default function Siswa({ user, setUser, keluar }) {
             <div>Kelas {user.kelas || "-"}<br />Peringkat #{saya?.peringkat ?? "-"}<br />Rata-rata {rata}</div>
             <img src={gambarKarakter(user.karakter)} alt="Karaktermu" />
           </div>
-        </header>
+        </header>}
         <div className="konten" key={page}>
           {error && <p className="error" role="alert">{error}</p>}
 

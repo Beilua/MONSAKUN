@@ -3,13 +3,13 @@ import { Sprite } from "./Companion.jsx";
 import { RUANG } from "./tema.js";
 
 // Floorboards and stair landings in the 1024 × 1536 castle illustration.
-const floors = [1512, 1138, 846, 550, 269];
+const floors = [1506, 1176, 889, 596, 302];
 const percent = y => y / 1536 * 100 + "%";
 function route(from, to) {
   const steps = [];
   for (let i = Math.min(from, to); i < Math.max(from, to); i++) {
     const right = i % 2 === 0;
-    steps.push([right ? 80 : 20, floors[i]], [right ? 96 : 4, floors[i + 1] + 60],
+    steps.push([right ? 80 : 20, floors[i]], [right ? 96 : 4, floors[i + 1] + 120],
       [right ? 96 : 4, floors[i + 1]]);
   }
   if (from > to) steps.reverse();
@@ -54,10 +54,10 @@ export default function Castle({ levels, pet, start }) {
         data-locked={!room.terbuka} aria-disabled={walking} onClick={() => visit(room,i)}
         aria-label={`Level ${room.level}, ${RUANG[i][0]}, ${RUANG[i][1]}, ${!room.terbuka ? "terkunci" : complete ? room.bintang+" bintang" : room.done+" dari "+room.total+" soal"}`}>
         <span className="plaque">
+          {!room.terbuka && <i className="padlock" aria-hidden="true"/>}
           <b>{RUANG[i][0]}</b>
-          <span>{!room.terbuka ? <><i className="padlock"/> Terkunci</> :
-            complete ? "★".repeat(room.bintang)+"☆".repeat(3-room.bintang)+" Tuntas" :
-            `Level ${room.level} · ${room.done}/${room.total} soal`}</span>
+          {complete && <span>{"★".repeat(room.bintang)+"☆".repeat(3-room.bintang)}</span>}
+          {active && !complete && <span>{room.done}/{room.total} soal</span>}
         </span>
         {locked === i && <span role="status">Tuntaskan level {room.level-1} dulu, yuk!</span>}
       </button>;

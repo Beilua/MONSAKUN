@@ -37,35 +37,57 @@
 }
 @keyframes joy { 50% { translate:0 -7px } }
 
+/* The castle is scenery on Beranda and the whole playable area on Peta. */
+.beranda-piksel[data-page=beranda] { position:relative; isolation:isolate }
+.beranda-piksel[data-page=beranda]::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:url(/img/castle.png) center 48% / cover no-repeat; opacity:.14; filter:blur(3px); clip-path:inset(0);
+}
+.beranda-piksel[data-page=peta] .isi {
+  padding:0; width:100%; display:flex; flex-direction:column; container-type:inline-size;
+}
+.beranda-piksel[data-page=peta] .konten { padding:0; margin:0; flex:1; gap:0 }
+.map-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(min-width:741px) {
+  .dasbor.beranda-piksel[data-page=peta] { background:#291b13 }
+  .beranda-piksel[data-page=peta] .sisi { position:sticky; top:0; height:100dvh; overflow-y:auto }
+}
+@media(max-width:740px) {
+  .dasbor.beranda-piksel[data-page=peta] { display:flex; flex-direction:column; flex-wrap:nowrap; min-height:100dvh }
+  .beranda-piksel[data-page=peta] nav.sisi { flex:none; position:sticky; top:0; z-index:3 }
+  .beranda-piksel[data-page=peta] .isi { flex:1 }
+  .castle .floor { scroll-margin-top:72px }
+}
 .castle {
-  position:relative; width:min(100%,640px); margin:auto; aspect-ratio:2/3; min-height:560px;
-  isolation:isolate; border:5px solid #4b2b1d; background:#38251c; box-shadow:0 4px #ac7542;
+  position:relative; width:100%; flex:1; min-height:max(560px, 120cqw);
+  isolation:isolate; background:#38251c;
 }
 .castle > img { position:absolute; width:100%; height:100%; image-rendering:pixelated }
 .castle button.floor {
   position:absolute; left:0; width:100%; padding:0; border:0; border-radius:0;
   background:transparent; box-shadow:none; transform:none; text-align:left;
 }
-.castle .floor[data-locked=true] { background:linear-gradient(10deg,#deeafa66,#25203a50) }
+.castle .floor[data-locked=true] { background:#f6ead52e }
 .castle button.floor:hover,.castle button.floor:focus-visible { box-shadow:inset 0 0 0 3px #fff1aa; outline-offset:-4px }
-.castle .floor[aria-current] { box-shadow:inset 0 0 0 3px #ffcd58,inset 0 0 30px #ffbd4b66 }
+.castle .floor[aria-current] { box-shadow:inset 0 0 0 3px #ffcd58 }
 .plaque {
-  position:absolute; top:10%; left:3%; padding:6px 12px; background:#ffebba; color:#48260f;
-  border:2px solid #4c2a13; box-shadow:0 2px #311c11,inset 0 0 0 2px #e0ab59;
+  position:absolute; top:18%; left:4%; display:flex; align-items:center; gap:7px;
+  padding:5px 10px; border-radius:5px; background:#fff7e6; color:#492b19;
 }
-.floor:nth-of-type(even) .plaque { left:auto; right:3% }
-.plaque b { display:block; font:700 clamp(15px,2vw,20px) Library,monospace }
-.plaque span { font-size:14px; font-weight:800 }
-[data-locked=true] .plaque { color:#fff1d7; background:#3d2b25ee; box-shadow:inset 0 0 0 1px #c29a63 }
-.padlock { display:inline-block; position:relative; width:10px; height:7px; background:#ffcd58 }
-.padlock::before { content:""; position:absolute; bottom:100%; left:2px; width:2px; height:3px; border:2px solid #ffcd58; border-bottom:0 }
+.floor:nth-of-type(even) .plaque { left:auto; right:4% }
+.plaque b { font:700 clamp(15px,1.5vw,18px) Library,monospace }
+.plaque span { font-size:14px; font-weight:800; color:#80400f }
+[aria-current=step] .plaque { background:#ffdf91 }
+.padlock { display:inline-block; position:relative; margin-top:4px; width:10px; height:7px; background:#744b31 }
+.padlock::before { content:""; position:absolute; bottom:100%; left:2px; width:2px; height:3px; border:2px solid #744b31; border-bottom:0 }
 .floor [role=status] { position:absolute; bottom:5%; left:50%; translate:-50%; width:max-content; padding:6px 12px; color:#432918; background:#fff6d9; border-radius:5px; z-index:2 }
 .walker { position:absolute; left:50%; transform:translate(-50%,-100%); pointer-events:none; display:flex; filter:drop-shadow(0 2px 1px #281821) drop-shadow(0 0 4px white) }
 @media(prefers-reduced-motion:no-preference) {
   .walker.moving .pet-sprite { animation:pet-idle .45s steps(4) infinite,joy .3s infinite }
 }
 @media(max-width:500px) {
-  .plaque { padding:3px 7px; top:8% }
+  .plaque { padding:3px 7px; top:16%; flex-direction:column; align-items:start; gap:1px }
+  [data-locked=true] .plaque { flex-direction:row; align-items:center; gap:6px }
   .walker { scale:.8; transform-origin:0 0 }
 }
 
