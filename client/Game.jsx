@@ -79,6 +79,9 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
   const posisiHero = posisi;
+  const count = soal.filter(item => item.selesai).length;
+  const hint = status?.tersusun ? "Baca kalimatnya lagi. Apa yang harus diisi?" :
+    "Cari bagian awal cerita. Cocokkan angkanya dengan misi.";
 
   // susunan selalu sepanjang jumlah slot; null = kosong
   const isiSlot = Array.from({ length: q.slot }, (_, k) => susunan[k] ?? null);
@@ -86,6 +89,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   // Pindahkan kartu ke slot tujuan (null = kembali ke tumpukan). Antar-slot saling bertukar.
   function pindah(kartu, ke) {
+    if (ke !== null && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+      document.querySelector(`[data-slot="${ke}"]`)?.animate(
+        [{ transform:"scale(.98)" }, { transform:"scale(1)" }], 180);
+    }
     setSusunan((lama) => {
       const s = Array.from({ length: q.slot }, (_, k) => lama[k] ?? null);
       const dari = s.indexOf(kartu);
@@ -156,23 +163,19 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     } catch (err) { setError(err.message); }
     setSibuk(false);
   }
-  const ke = (i) => { reset(); setNo(i); };
+  const ke = (i) => { window.scrollTo(0,0); reset(); setNo(i); };
 
   return (
     <main className="game">
       <header className="baris">
         <button onClick={() => selesai()}>Kembali ke peta</button>
         <h1>Level {level}: {RUANG[level - 1][0]}</h1>
-        {!status?.selesai && <Companion pet={companion} />}
         <b>Tahap {tahap} / {totalTahap} · Soal {giliran} dari {soalTahap}</b>
       </header>
-      <ol className="game-stages" aria-label="Progres tahap">
-        {Array.from({ length: totalTahap }, (_, i) => (
-          <li key={i} className={i + 1 === tahap ? "aktif" : i + 1 < tahap ? "tuntas" : ""} aria-current={i + 1 === tahap ? "step" : undefined}>
-            <span>{i + 1}</span><b>Tahap {i + 1}</b><small>Soal {i * 2 + 1}–{Math.min(i * 2 + 2, soal.length)}</small>
-          </li>
-        ))}
-      </ol>
+      <div className="journey-progress">
+        <progress value={count} max={soal.length} aria-label="Soal selesai"/>
+        <b>{count}/{soal.length} soal</b>
+      </div>
       <div className="panggung">
         <img className="latar" src={gambarRuang(level)} alt="" />
         {Array.from({ length: totalTahap }, (_, i) => <i key={i} className={`permata${i + 1 <= tahap ? " dilewati" : ""}`} style={{ left: `${12 + i * (60 / Math.max(1, totalTahap - 1))}%` }} />)}
@@ -188,8 +191,11 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
             <h2>{babakGoblin ? "Tantangan Goblin" : `Latihan Tahap ${tahap}`}</h2>
             {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
           </div>
-          <p><strong className="model">{q.model}</strong></p>
-          {!status.tersusun && <p>Geser kartu ke kotak. Geser antar kotak untuk menukar urutan.</p>}
+          <div className="mission">
+            <Companion key={q.id} pet={companion} hint={hint} happy={hasil?.benar} thinking={hasil && !hasil.benar}/>
+            <strong className="model">{q.model}</strong>
+          </div>
+          {!status.tersusun && <p>Ketuk atau geser kartu sesuai urutan cerita.</p>}
           {isiSlot.map((c, k) => (
             <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
               className={`slot${seret?.atas === k ? " atas" : ""}${seret && seret.kartu === c ? " diangkat" : ""}`}
@@ -220,7 +226,16 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               <button className="utama" disabled={sibuk}>Periksa jawaban</button>
             </form>
           )}
-          <p role="status" className={hasil?.benar ? "benar" : "error"}>{error || hasil?.pesan}</p>
+          {error && <p role="alert" className="error">{error}</p>}
+          {hasil && !error && (hasil.benar ? <p role="status" className="benar">{hasil.pesan}</p> :
+            <div className="retry" role="status">
+              <Companion pet={companion} thinking hint={hint}/>
+              <div><b>Coba lagi!</b> {hasil.pesan}<p>{hint}</p></div>
+              <button onClick={e => {
+                e.currentTarget.closest("section").querySelector("input, .slot")?.focus();
+                setHasil(null);
+              }}>Coba lagi</button>
+            </div>)}
           {status.selesai && (
             <>
               <Companion pet={companion} happy />

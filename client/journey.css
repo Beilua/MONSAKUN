@@ -68,3 +68,25 @@
   .plaque { padding:3px 7px; top:8% }
   .walker { scale:.8; transform-origin:0 0 }
 }
+
+.game { max-width:960px; gap:10px }
+.game .panggung { aspect-ratio:auto; height:clamp(100px,12vw,145px); border:4px solid #603a24 }
+.game .hero,.game .goblin { height:66%; image-rendering:pixelated }
+.journey-progress,.mission,.retry { display:flex; align-items:center; gap:12px }
+.journey-progress progress { flex:1; min-width:0; accent-color:#a5531e; height:18px }
+.mission .model { min-width:0; flex:1; overflow-wrap:anywhere; font-size:18px; color:#542b13; padding:9px 12px; background:#fffaf0; border:2px solid #af7842; border-radius:8px }
+.game .kartu { gap:10px; font-size:17px; color:#432b19 }
+.game button.slot,.game button.soal { min-height:52px; font-size:16px; overflow-wrap:anywhere; padding:8px 12px }
+.game .slot { border:2px solid #976233; background:#fffdf4 }
+.game .slot b { flex:none; width:28px; line-height:28px; text-align:center; color:#fff6da; background:#6b4226; border-radius:5px }
+.game .slot.atas { background:#ffe39a; box-shadow:0 0 0 3px #ba650d,0 0 12px #f5a92e }
+.game .soal { background:#ffe2a3; border:2px solid #986432; box-shadow:0 3px #784321 }
+.game .retry { background:#ffedbf; border:2px solid #ad692e; padding:10px; border-radius:8px; flex-wrap:wrap }
+.retry > div { flex:1 1 170px }
+.game .field,.game input { min-width:0; max-width:100%; font-size:16px }
+@media(max-width:600px) {
+  .game header { gap:6px }
+  .game header h1 { order:-1; width:100% }
+  .game header b { font-size:14px; flex:1 }
+  .game .kartu { padding:12px }
+}
