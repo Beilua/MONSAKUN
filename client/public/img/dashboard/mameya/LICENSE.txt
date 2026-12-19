@@ -1,0 +1,208 @@
+====================================================================
+Mameya Critters (Lite edition, free)
+ASSET LICENSE, version 1.0.0 (2026-11-08)
+====================================================================
+
+Licensor: Mameya Type
+Contact:  through the Mameya Critters page on itch.io (comments or the itch.io
+          message button)
+
+
+THE SHORT VERSION
+=================
+
+* The Lite edition is free, and it is licensed for personal AND commercial
+  projects. You may use the assets in as many projects as you like. No
+  royalties, no per-project fees, and no limit on sales, players or revenue.
+* Use them in games, apps, videos, streams, tabletop sessions, prototypes and
+  game jams.
+* You may ship the asset files inside your game or app builds.
+* You may edit, recolor, resize, rearrange and combine the assets for use in
+  your own projects.
+* Do not resell or give away the assets, original or edited, as assets: not
+  alone, and not inside another asset pack, template, kit or free download.
+  This includes the Lite zip itself, even though it is free. Link to the
+  itch.io page instead.
+* Do not use the assets for NFTs.
+* Do not use the assets to train, fine-tune or evaluate AI models.
+* Do not say you made them.
+* Credit is optional: "Art by Mameya Type" is welcome.
+
+The full terms follow. If anything here is unclear, or your project does not
+fit, write to us. We would rather answer a question than have you guess.
+
+
+1. WHAT THE WORDS MEAN
+======================
+
+"The Pack" means the download called Mameya Critters, Lite edition.
+
+"The Assets" means every file in the Pack: all animals, props,
+effects and animation frames, in every format (PNG strips, sprite sheets with
+JSON and the Godot 4 files), plus the preview images, GIFs and the
+documentation. The preview pictures show ground from Mameya Village; those
+pictures are previews only and do not license that art.
+Any file you make from them by editing or converting (see 3d) is also "the
+Assets" and follows every rule in this license.
+
+"You" means the person or company that downloaded the Pack. "We" and "us" mean
+the Licensor named above.
+
+This is a license, not a sale. You get the right to use the Assets as
+described here. We keep all other rights.
+
+
+2. WHO IS COVERED
+=================
+
+One license covers one downloader, either an individual or a studio.
+
+If you are a studio, the license also covers your employees and the
+contractors who work on your projects, for those projects only. Contractors
+may not keep or reuse the Assets for anyone else.
+
+Another person or company that needs the Assets should download the Pack from
+the itch.io page itself.
+
+
+3. WHAT YOU MAY DO
+==================
+
+a) Use the Assets in any number of personal and commercial projects, for as
+   long as you like, in any country. There is no limit on sales, downloads,
+   players or revenue. This includes games, apps, videos, streams, tabletop
+   RPG sessions, doujinshi, prototypes and game jams, and the trailers,
+   screenshots and store pages that promote your project.
+
+b) Ship the Assets inside your games, apps and software, on any platform, in
+   the form your engine needs, for example PNG files in the game's data
+   folder, or packed into atlases, texture sheets or archives. You do not have
+   to hide or encrypt the files.
+
+c) Use the Assets in a tool inside your game or app, for example a level
+   editor or a map maker, as long as your users cannot export or download the
+   asset files themselves. Maps, screenshots and pictures that your users make
+   are fine.
+
+d) Edit the Assets and convert them to other formats, for use inside your own
+   projects. For example, you may recolor them, resize them, repaint parts of
+   them, cut them apart, combine them with your own art, or build your own
+   atlases and tilesets. Edited files fall under this same license. They may
+   not be redistributed on their own (see 4a).
+
+e) Include the asset files in a public source repository (for example on
+   GitHub) when they are part of a game or app project, so that the project
+   can be built and run. The repository must state that the asset files are
+   licensed separately and are NOT covered by the repository's open-source
+   license. A notice like this in the repository's README, or next to the
+   files, is enough:
+
+       The art files in this repository are licensed separately from the code
+       (see "Mameya Critters" by Mameya Type). They are not covered by this
+       repository's open-source license. Do not reuse or redistribute them.
+
+   A repository that exists to hold or share the asset files as an asset pack
+   of their own is not allowed (see 4b).
+
+
+4. WHAT YOU MAY NOT DO
+======================
+
+a) Do not resell, rent, lend, share, give away or otherwise redistribute the
+   Assets, or any edited or converted version of them, by themselves or as
+   part of any asset pack, bundle, template, game kit, starter project or
+   store product. This holds even if it is free, and it includes the Lite zip.
+
+   The one exception: asset files that are part of your finished game, app or
+   website (see 3b) may be distributed with that product, by you or by a
+   publisher or store that distributes it for you, as long as they are not
+   offered as separate assets for others to use.
+
+b) Do not upload the Assets to asset marketplaces, file-sharing services, art
+   sites or public code repositories, except as allowed in 3e. A repository
+   that holds the asset files as a stand-alone pack is never allowed.
+
+c) Do not use the Assets in NFTs, crypto-collectibles or blockchain tokens.
+
+d) Do not use the Assets, or images made from them, to train, fine-tune or
+   evaluate any artificial intelligence or machine learning model, or to build
+   datasets for that purpose.
+   This does not stop you from using AI tools to build your own game. It only
+   covers feeding the Assets themselves into model training or evaluation.
+
+e) Do not claim the Assets as your own artwork, say that you created them, or
+   register them, their names or their designs as your own intellectual
+   property.
+
+f) Do not give your users the asset files to download or export. A tool inside
+   your game under 3c is fine, but the files must stay inside your product.
+
+If your project does not fit the lists above, write to us before you decide.
+
+
+5. CREDIT
+=========
+
+Credit is optional and always appreciated. If you would like to give it, a line
+such as this works well:
+
+    Art by Mameya Type
+
+
+6. HOW THE ASSETS WERE MADE
+===========================
+
+The Assets were made with AI. The full disclosure is in the file
+AI_DISCLOSURE.txt. It is part of this Pack on purpose, so that you can decide
+whether and how to mention it in your own projects.
+
+
+7. NO WARRANTY, LIMITED LIABILITY
+=================================
+
+The Assets are provided "as is", without warranty of any kind, express or
+implied. That includes, without limit, fitness for a particular purpose, the
+way the Assets work in any software or on any device, and non-infringement of
+third-party rights.
+
+We make no promise about the copyright status or registrability of the Assets.
+That depends on the law of your country and is outside our control.
+
+To the extent the law allows, we are not liable for any loss or damage arising
+from your use of the Assets. The Lite edition is free, so our total liability
+to you is limited to the amount you paid for it, which is nothing.
+
+
+8. UPDATES
+==========
+
+Updates to the Pack are posted on the itch.io page and are covered by this
+license. If a later update ships with a changed license text, the changes apply
+only to that update. Your rights to the versions you already have do not
+shrink.
+
+
+9. ENDING THE LICENSE
+=====================
+
+If you break these terms, your license ends, and you must stop distributing the
+Assets and delete your copies.
+
+Games, apps and other products that you released before the breach stay
+licensed, and you may keep distributing them with the asset files inside. The
+one exception is a breach that consists of redistributing the asset files or
+using them for AI training. In that case the license ends in full, including
+for products you released earlier.
+
+
+10. LAW AND QUESTIONS
+=====================
+
+This license is governed by the laws of Japan. If a part of this license cannot
+be enforced, the rest stays in force.
+
+Questions, custom licenses, or a use that is not covered: write to us through
+the Mameya Critters page on itch.io (comments or the itch.io message button).
+
+Thank you for supporting independent pixel work. If Lite helps your project,
+the Complete edition on the same page is the way to support the next update.

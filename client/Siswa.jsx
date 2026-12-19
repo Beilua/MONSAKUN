@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import "./dashboard.css";
 import Game from "./Game.jsx";
 import { RUANG, KARAKTER, gambarRuang, gambarKarakter } from "./tema.js";
 import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
+
+const PETS = [{ id: "cat", label: "Kucing" }, { id: "chicken", label: "Ayam" }, { id: "hamster", label: "Hamster" }];
 
 const MENU = [
   ["beranda", "Beranda", "Siap melanjutkan petualangan?"], ["biodata", "Biodata", "Lengkapi datamu dan pilih karakter."],
@@ -21,6 +24,7 @@ export default function Siswa({ user, setUser, keluar }) {
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+  const [companion, setCompanion] = useState(null);
   const refresh = useRef(0);
 
   useEffect(() => {
@@ -63,7 +67,7 @@ export default function Siswa({ user, setUser, keluar }) {
   const [, judul, sub] = MENU.find((m) => m[0] === page);
 
   return (
-    <div className="dasbor">
+    <div className={page === "beranda" ? "dasbor beranda-piksel" : "dasbor"}>
       <nav className="sisi" aria-label="Menu utama">
         <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
         {MENU.map(([k, label]) => (
@@ -72,7 +76,7 @@ export default function Siswa({ user, setUser, keluar }) {
           </button>
         ))}
         <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
-        <img className="burung" src="/img/owl.png" alt="" />
+        {page !== "beranda" && <img className="burung" src="/img/owl.png" alt="" />}
         <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
       </nav>
       <main className="isi">
@@ -86,32 +90,44 @@ export default function Siswa({ user, setUser, keluar }) {
         <div className="konten" key={page}>
           {error && <p className="error" role="alert">{error}</p>}
 
-          {page === "beranda" && berikut && (
-            <section className="mulai" style={{ backgroundImage: `url(${gambarRuang(berikut.level)})` }}>
-              <div>
-                <img src={gambarKarakter(user.karakter)} alt="" />
-                <div className="kotak">
-                  <h2>Mulai Petualangan</h2>
-                  <p>Level {berikut.level} · {RUANG[berikut.level - 1][0]}</p>
-                  <button className="utama" onClick={() => setMain(berikut.level)}>Mulai Level {berikut.level}</button>
-                </div>
-              </div>
-            </section>
-          )}
-
           {page === "beranda" && (
-            <nav className="aksi-siswa" aria-label="Aksi siswa">
-              {[
-                ["catatan", "Cara bermain", "/img/owl.png"],
-                ["peta", "Pilih level", gambarRuang(1)],
-                ["koleksi", "Lihat koleksi", "/img/i_books.png"],
-              ].map(([tujuan, label, gambar]) => (
-                <button key={tujuan} onClick={() => buka(tujuan)}>
-                  <span className={tujuan}><img src={gambar} alt="" /></span>
-                  <strong>{label}</strong>
-                </button>
-              ))}
-            </nav>
+            <div className="home-grid">
+              {berikut && (
+                <section className="home-quest">
+                  <div>
+                    <p className="home-label">Level {berikut.level} · Petualangan pecahan</p>
+                    <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
+                    <p>{berikut.done} dari {berikut.total} soal selesai</p>
+                    <button className="pixel-button" onClick={() => setMain(berikut.level)}>
+                      {berikut.done ? "Lanjutkan" : "Mulai"} level <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                  <div className="fraction-art" aria-hidden="true"><i /><i /><i /><i /></div>
+                </section>
+              )}
+              <section className="home-pets">
+                <h2>{companion ? "Teman petualanganmu" : "Pilih temanmu"}</h2>
+                <p aria-live="polite">{companion ? `${companion.label} siap menemanimu.` : "Pilih teman untuk menemanimu belajar."}</p>
+                <div className="pet-choices">
+                  {PETS.map((pet) => (
+                    <button key={pet.id} aria-pressed={companion?.id === pet.id} disabled={Boolean(companion && companion.id !== pet.id)}
+                      onClick={() => setCompanion(pet)}>
+                      <span className="pet-sprite" aria-hidden="true" style={{ backgroundImage: `url(/img/dashboard/mameya/${pet.id}.png)` }} />
+                      <span>{companion?.id === pet.id && "✓ "}{pet.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="home-progress">
+                <h2>Progres belajarmu</h2>
+                <dl>{[["Soal selesai", soalSelesai], ["Level tuntas", tuntas], ["Bintang", bintang]].map(([label, value]) =>
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+              </section>
+              <nav className="home-links" aria-label="Aksi siswa">
+                {[[ "catatan", "Cara bermain"], ["peta", "Pilih level"], ["koleksi", "Lihat koleksi"]].map(([id,label]) =>
+                  <button key={id} onClick={() => buka(id)}><Ikon nama={id} />{label}<span aria-hidden="true">→</span></button>)}
+              </nav>
+            </div>
           )}
 
           {page === "biodata" && <Biodata user={user} setUser={setUser} />}
