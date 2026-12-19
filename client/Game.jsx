@@ -5,6 +5,7 @@ import Companion from "./Companion.jsx";
 import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
+  const [intro, setIntro] = useState(true);
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
   const [susunan, setSusunan] = useState([]);
@@ -26,6 +27,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     setSoal(null); reset();
     api(`/levels/${level}/questions`).then((d) => {
       setSoal(d.questions);
@@ -56,7 +58,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   // Waktu soal mulai dihitung begitu soal terbuka.
   useEffect(() => {
-    if (!q) return undefined;
+    if (!q || intro) return undefined;
     let aktif = true;
     api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
       if (!aktif) return;
@@ -65,7 +67,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       if (r.tersusun) setSusunan(r.susunan);
     }).catch((e) => setError(e.message));
     return () => { aktif = false; };
-  }, [q?.id]);
+  }, [q?.id, intro]);
 
   useEffect(() => {
     if (!status || status.selesai) return undefined;
@@ -183,7 +185,14 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         {babakGoblin && !(terakhir && status?.selesai) && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
       </div>
 
-      {!status && <p role="status">{error || (babakGoblin ? "Goblin menghadang..." : "Membuka soal...")}</p>}
+      {intro && <section className="kartu welcome">
+        <Companion pet={companion} happy hint="Ketuk aku saat bermain untuk mendapat petunjuk."/>
+        <div><h2>Selamat datang di {RUANG[level-1][0]}!</h2>
+          <p>Misi kita kali ini: {RUANG[level-1][1].toLowerCase()}. Ayo susun cerita bersama!</p>
+        </div>
+        <button className="utama" onClick={() => setIntro(false)}>Mulai soal</button>
+      </section>}
+      {!intro && !status && <p role="status">{error || (babakGoblin ? "Goblin menghadang..." : "Membuka soal...")}</p>}
 
       {status && (
         <section className="kartu">
@@ -238,7 +247,8 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
             </div>)}
           {status.selesai && (
             <>
-              <Companion pet={companion} happy />
+              {belum < 0 && (terakhir || hasil?.poin > 0) &&
+                <Celebration level={level} pet={companion}/>}
               <p>{babakGoblin && terakhir ? "Goblin menyingkir!" : babakGoblin ? "Serangan tepat!" : "Soal berhasil!"} Jawaban: <b>{status.hasil}</b></p>
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
@@ -258,4 +268,26 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       )}
     </main>
   );
+}
+
+function Celebration({level, pet}) {
+  const [stars, setStars] = useState(null);
+  const [attempt, retry] = useState(0);
+  const panel = useRef(null);
+  useEffect(() => {
+    let active = true;
+    panel.current.scrollIntoView({block:"center"});
+    api("/levels").then(({levels}) => {
+      const room = levels.find(room => room.level === level);
+      if (active) setStars(room?.bintang ?? -1);
+    }).catch(() => { if (active) setStars(-1); });
+    return () => { active = false; };
+  }, [level, attempt]);
+  return <div className="celebration" role="status" ref={panel}>
+    <Companion pet={pet} happy hint="Buka peta untuk melihat perjalananmu!"/>
+    <h2>Level {level} tuntas!</h2>
+    {stars === null ? "Menghitung bintang…" : stars < 0 ?
+      <button onClick={() => {setStars(null); retry(attempt+1);}}>Muat ulang bintang</button> :
+      <strong aria-label={stars+" dari 3 bintang"}>{"★".repeat(stars)}{"☆".repeat(3-stars)}</strong>}
+  </div>;
 }

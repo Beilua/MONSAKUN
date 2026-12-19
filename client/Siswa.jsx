@@ -111,7 +111,7 @@ export default function Siswa({ user, setUser, keluar }) {
   }
 
   if (main) {
-    return <Game companion={companion} level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
+    return <Game key={main} companion={companion} level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
   }
 

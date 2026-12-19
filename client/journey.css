@@ -90,3 +90,11 @@
   .game header b { font-size:14px; flex:1 }
   .game .kartu { padding:12px }
 }
+
+.game .welcome { flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px }
+.welcome > div { flex:1 1 220px }
+.celebration { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; padding:12px; background:#ffdf91; border:3px solid #a7642a; border-radius:8px }
+.celebration strong { color:#85430d; font-size:26px; letter-spacing:3px }
+@media(prefers-reduced-motion:no-preference) {
+  .celebration::before,.celebration::after { content:""; width:20px; height:20px; background:url(/img/spark.svg) center/contain; animation:joy .55s steps(5) 3 }
+}
