@@ -98,3 +98,18 @@
 @media(prefers-reduced-motion:no-preference) {
   .celebration::before,.celebration::after { content:""; width:20px; height:20px; background:url(/img/spark.svg) center/contain; animation:joy .55s steps(5) 3 }
 }
+
+.game .goblin { left:auto; right:5% }
+@media(max-width:740px) {
+  .beranda-piksel .chapter-art { display:none }
+  .beranda-piksel .banner .info { font-size:14px; margin-left:0 }
+  .beranda-piksel .banner .info .guide .speech { left:-10px; right:auto }
+  .beranda-piksel .banner.chapter-banner { padding:12px }
+}
+/* Leave space below the card tray so a successful drop can shorten it without jumping. */
+@media(max-width:600px) {
+  .game { padding-bottom:112px }
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.game,.beranda-piksel),:is(.game,.beranda-piksel) * { animation:none!important; transition:none!important }
+}

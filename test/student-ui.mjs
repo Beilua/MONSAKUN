@@ -1,0 +1,114 @@
+// npm run build first. Supply Playwright and its Chromium via the environment or a local installation.
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { buatSoal } from "../server/soal.js";
+import { startServer } from "../server/startup.js";
+const {chromium} = await import(process.env.PLAYWRIGHT_PATH || "playwright");
+const dir = await mkdtemp(join(tmpdir(),"student-browser-"));
+const server = await startServer({DATA_FILE:join(dir,"db.json"), NODE_ENV:"test", PORT:"0",LOCAL_DEMO:"1",
+  SESSION_SECRET:"student-browser-test-session-secret",ADMIN_CLASS:"4A"});
+if (!server.listening) await once(server,"listening");
+const url = "http://127.0.0.1:"+server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
+  for (const width of [390,1280,320,768,1440]) {
+    const touch = width<600;
+    const page = await browser.newPage({viewport:{width,height:844},hasTouch:touch,reducedMotion:touch?"reduce":"no-preference"});
+    page.setDefaultTimeout(10000);
+    const errors=[];
+    page.on("pageerror",err=>errors.push(err.message));
+    const post = async (path,data={})=>{
+      const res = await page.request.post(url+"/api/"+path,{headers:{Origin:url},data});
+      assert.ok(res.ok(),path+" "+res.status());
+      return res.json();
+    };
+    await post("auth/register",{nama:({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width],password:"rahasia1"});
+    const bank = buatSoal().slice(0,10);
+    for (const q of bank.slice(0,9)) {
+      const path = "questions/"+q.id;
+      await post(path+"/start");
+      await post(path+"/answer",{susunan:q.solutions[0]});
+      assert.ok((await post(path+"/answer",{isian:q.terima[0]})).selesai);
+    }
+    const el = selector=>page.locator(selector);
+    const click = name=>page.getByRole("button",{name,exact:true}).click();
+    async function check(screen) {
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual(errors,[]);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),screen);
+      if(process.env.SHOTS && [390,1280].includes(width)) await page.screenshot({path:join(process.env.SHOTS,width+screen+".png"),fullPage:true});
+    }
+    let starts = 0;
+    page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
+    await page.goto(url);
+    await click(touch ? "Ayam" : width===768 ? "Hamster" : "Kucing");
+    await el('.pet-choices [aria-pressed=true]').waitFor();
+    await check("home");
+    await click("Lainnya");
+    await check("menu");
+    await click("Peta");
+    await el(".castle > img").evaluate(img => img.decode());
+    assert.equal(await el(".floor").count(),5);
+    await check("castle");
+    await el(".floor").nth(1).click();
+    await el(".floor [role=status]").waitFor();
+    await el(".floor").first().click();
+    await el(".welcome").waitFor();
+    await check("intro");
+    assert.equal(starts,0);
+    await click("Mulai soal");
+    const q = bank[9];
+    const card = page.getByRole("button",{name:q.cards[q.solutions[0][0]],exact:true});
+    const slot = el(".slot").first();
+    await card.waitFor();
+    assert.equal(starts,1);
+    await check("game");
+    await el(".mission .guide").click();
+    await check("hint");
+    await el(".mission .guide").click();
+    await slot.evaluate(e=>window.scrollBy(0,e.getBoundingClientRect().top-200));
+    if (touch) {
+      const session = await page.context().newCDPSession(page);
+      const a=await card.boundingBox(), b=await slot.boundingBox();
+      const y=await page.evaluate(()=>scrollY);
+      const send=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
+      await send("touchStart",[{x:a.x+30,y:a.y+20}]);
+      await send("touchMove",[{x:b.x+30,y:b.y+20}]);
+      await send("touchEnd",[]);
+      assert.equal(await page.evaluate(()=>scrollY),y);
+      assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+    } else await card.dragTo(slot);
+    await el('.slot[data-isi=true]').waitFor();
+    for (const i of q.solutions[0].slice(1)) await click(q.cards[i]);
+    await click("Periksa susunan");
+    await el(".game input").fill("99");
+    await click("Periksa jawaban");
+    await el(".retry").waitFor();
+    await click("Coba lagi");
+    await el(".game input").fill(q.terima[0]);
+    await click("Periksa jawaban");
+    await el(".celebration strong").waitFor();
+    await check("result");
+    await click("Kembali ke peta");
+    await el('.floor[data-locked=false]').nth(1).waitFor();
+    await el(".floor").first().click();
+    await el(".welcome").waitFor();
+    await click("Kembali ke peta");
+    for (const label of ["Koleksi","Catatan","Ringkasan","Misi","Papan Skor","Profil","Beranda"]) {
+      if (!await page.getByRole("button",{name:label,exact:true}).isVisible()) await click("Lainnya");
+      await click(label);
+      await check(label);
+    }
+    console.log(width,"passed");
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  server.close();
+  server.closeAllConnections();
+  await rm(dir,{recursive:true,force:true});
+}
