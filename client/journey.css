@@ -16,3 +16,23 @@
   .beranda-piksel .sisi > button { flex-direction:column; gap:3px; padding:4px 0; font-size:14px; letter-spacing:-.3px }
   #submenu:not([hidden]) { display:grid; grid-column:1/-1; grid-template-columns:1fr 1fr; padding:6px; border:0; background:#402b1e }
 }
+
+/* A guide is temporary until the student chooses a companion. */
+:is(.game,.beranda-piksel) button.guide {
+  display:grid; place-items:center; position:relative; background:none; border:0;
+  padding:0; box-shadow:none; flex:none; overflow:visible;
+}
+.beranda-piksel .reading-room button.guide { position:absolute; bottom:8%; left:50%; transform:translateX(-50%) }
+.reading-room .guide .pet-sprite { position:static }
+.guide .speech {
+  z-index:5; position:absolute; bottom:100%; width:170px; padding:8px;
+  background:#fff9e7; color:#492c18; border:2px solid; border-radius:10px;
+  font:750 15px/1.35 Journey,sans-serif; box-shadow:0 3px #6b4226;
+}
+.game .guide .speech { left:0 }
+.banner .guide .speech { top:100%; bottom:auto; right:0 }
+.guide.thinking .pet-sprite { rotate:-12deg }
+@media(prefers-reduced-motion:no-preference) {
+  .guide.pleased,.guide:hover .pet-sprite { animation:joy .45s steps(6) 2 }
+}
+@keyframes joy { 50% { translate:0 -7px } }

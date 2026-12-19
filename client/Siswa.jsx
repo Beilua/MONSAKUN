@@ -151,7 +151,7 @@ export default function Siswa({ user, setUser, keluar }) {
                       {berikut.done ? "Lanjutkan" : "Mulai"} level <span aria-hidden="true">→</span>
                     </button>
                   </div>
-                  <div className="reading-room" aria-hidden="true">
+                  <div className="reading-room">
                     <Companion pet={companion} />
                   </div>
                 </section>
