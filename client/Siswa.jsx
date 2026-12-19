@@ -43,6 +43,11 @@ export default function Siswa({ user, setUser, keluar }) {
   }, [rankingPage]);
   useEffect(muat, [muat]);
 
+  function buka(halaman) {
+    setPage(halaman);
+    muat();
+  }
+
   if (main) {
     return <Game level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
@@ -62,7 +67,7 @@ export default function Siswa({ user, setUser, keluar }) {
       <nav className="sisi" aria-label="Menu utama">
         <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
         {MENU.map(([k, label]) => (
-          <button key={k} className="navigasi-siswa" aria-current={page === k ? "page" : undefined} onClick={() => { setPage(k); muat(); }}>
+          <button key={k} className="navigasi-siswa" aria-current={page === k ? "page" : undefined} onClick={() => buka(k)}>
             <Ikon nama={k} /><span>{label}</span>
           </button>
         ))}
@@ -92,6 +97,21 @@ export default function Siswa({ user, setUser, keluar }) {
                 </div>
               </div>
             </section>
+          )}
+
+          {page === "beranda" && (
+            <nav className="aksi-siswa" aria-label="Aksi siswa">
+              {[
+                ["catatan", "Cara bermain", "/img/owl.png"],
+                ["peta", "Pilih level", gambarRuang(1)],
+                ["koleksi", "Lihat koleksi", "/img/i_books.png"],
+              ].map(([tujuan, label, gambar]) => (
+                <button key={tujuan} onClick={() => buka(tujuan)}>
+                  <span className={tujuan}><img src={gambar} alt="" /></span>
+                  <strong>{label}</strong>
+                </button>
+              ))}
+            </nav>
           )}
 
           {page === "biodata" && <Biodata user={user} setUser={setUser} />}
@@ -150,10 +170,10 @@ export default function Siswa({ user, setUser, keluar }) {
             </div>
           )}
 
+          {page === "catatan" && <Tutorial karakter={user.karakter} />}
           {page === "catatan" && (
             <section className="kartu">
-              <p><b>Cara bermain.</b> Maju sampai bertemu goblin penjaga.</p>
-              <p><b>Rintangan Monsakun.</b> Susun kartu menjadi cerita sesuai misi, lalu isi bagian yang kosong (__). Ada kartu pengecoh.</p>
+              <h2>Poin dan peringkat</h2>
               <p><b>Poin per soal.</b> Benar pada percobaan ke-1: 100, ke-2: 80, ke-3: 60, ke-4 dan seterusnya: 40.</p>
               <p><b>Bonus waktu.</b> +{BONUS_WAKTU} jika benar pada percobaan pertama dalam waktu kurang dari {BATAS_DETIK} detik.</p>
               <p><b>Streak.</b> Setelah 3 soal beruntun benar pada percobaan pertama, soal berikutnya dikali 1,2.</p>
@@ -177,6 +197,110 @@ export default function Siswa({ user, setUser, keluar }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Contoh L1-1. Hanya soal latihan ini yang disertakan di klien.
+const KARTU_LATIHAN = [
+  "Sebuah semangka dipotong jadi 4 bagian, tapi ukurannya beda-beda.",
+  "Dina mengambil 4 bagian.",
+  "Bagian semangka yang diambil Dina bernilai pecahan __.",
+  "Sebuah semangka dipotong jadi 4 bagian sama besar.",
+  "Dina mengambil 1 bagian.",
+];
+const URUTAN_LATIHAN = [3, 4, 2];
+
+function Tutorial({ karakter }) {
+  const [latihan, setLatihan] = useState(false);
+  return (
+    <section className="kartu panduan">
+      <header className="pemandu">
+        <img src="/img/owl.png" alt="Burung hantu Monsakun" />
+        <div><h2>Cara bermain</h2><p>Ikuti aku melewati goblin penjaga!</p></div>
+      </header>
+      <ol className="langkah-panduan">
+        <li>
+          <div className="adegan-panduan" style={{ backgroundImage: `url(${gambarRuang(1)})` }}>
+            <img src={gambarKarakter(karakter)} alt="" /><span aria-hidden="true">→</span><img src="/img/goblin.png" alt="" />
+          </div>
+          <h3>1. Temui goblin</h3><p>Tekan Maju tiga kali untuk sampai ke penjaga.</p>
+        </li>
+        <li>
+          <div className="contoh-kartu" aria-hidden="true"><span>4 bagian</span><span>Ambil 1</span><span>__</span></div>
+          <h3>2. Susun cerita</h3><p>Baca misi. Pilih kartu yang cocok secara berurutan, lalu tekan Periksa susunan.</p>
+        </li>
+        <li>
+          <div className="contoh-pecahan" aria-hidden="true"><span />¼</div>
+          <h3>3. Isi pecahan</h3><p>Satu dari empat bagian sama besar ditulis 1/4. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
+        </li>
+      </ol>
+      {latihan ? <LatihanSemangka /> :
+        <button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button>}
+    </section>
+  );
+}
+
+function LatihanSemangka() {
+  const [susunan, setSusunan] = useState([]);
+  const [tahap, setTahap] = useState("susun");
+  const [isian, setIsian] = useState("");
+  const [pesan, setPesan] = useState("");
+
+  function ubahSusunan(baru) {
+    setSusunan(baru);
+    setPesan("");
+  }
+
+  function periksaSusunan() {
+    if (URUTAN_LATIHAN.some((kartu, i) => susunan[i] !== kartu)) {
+      setPesan("Coba lagi. Mulai dari semangka yang dipotong sama besar.");
+      return;
+    }
+    setTahap("isi");
+    setPesan("Susunan tepat! Berapa bagian yang diambil Dina?");
+  }
+
+  function periksaJawaban(e) {
+    e.preventDefault();
+    if (isian.replace(/\s/g, "") !== "1/4") {
+      setPesan("Coba lagi. Tulis banyaknya bagian yang diambil di atas banyaknya bagian seluruhnya.");
+      return;
+    }
+    setTahap("selesai");
+    setPesan("Benar! Dina mengambil 1 dari 4 bagian sama besar.");
+  }
+
+  return (
+    <section className="latihan-semangka">
+      <h3>Latihan semangka</h3>
+      <p>Susun cerita untuk pecahan 1/4. Latihan ini bebas poin.</p>
+      {tahap === "susun" && <p>Pilih tiga kartu. Ketuk kartu dalam susunan untuk melepasnya.</p>}
+      <ol className="susunan-latihan">
+        {URUTAN_LATIHAN.map((_, i) => <li key={i}>
+          {susunan[i] === undefined ? "Pilih kartu…" : tahap === "susun" ?
+            <button onClick={() => ubahSusunan(susunan.filter((_, posisi) => posisi !== i))}>{KARTU_LATIHAN[susunan[i]]}</button> :
+            KARTU_LATIHAN[susunan[i]]}
+        </li>)}
+      </ol>
+      {tahap === "susun" && <>
+        <div className="deretan">
+          {KARTU_LATIHAN.map((kartu, i) => !susunan.includes(i) && (
+            <button key={i} disabled={susunan.length === 3} onClick={() => ubahSusunan([...susunan, i])}>{kartu}</button>
+          ))}
+        </div>
+        <button className="utama" disabled={susunan.length !== 3} onClick={periksaSusunan}>Periksa susunan</button>
+      </>}
+      {tahap === "isi" && <form className="baris" onSubmit={periksaJawaban}>
+        <label className="field">Isi bagian yang kosong (__)
+          <input autoFocus value={isian} maxLength={60} onChange={(e) => setIsian(e.target.value)} />
+        </label>
+        <button className="utama">Periksa jawaban</button>
+      </form>}
+      <p role="status">{pesan}</p>
+      {tahap === "selesai" && <button onClick={() => {
+        ubahSusunan([]); setIsian(""); setTahap("susun");
+      }}>Ulangi latihan</button>}
+    </section>
   );
 }
 
