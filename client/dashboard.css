@@ -96,7 +96,6 @@
 body:has(.game) { background: #f7f2e4; }
 .game { color: #392817; }
 .game h1 { color: #59381f; }
-.game .panggung { background: #f1e3c8; border-color: #865b39; border-bottom: 12px solid #997049; aspect-ratio: 5 / 1; min-height: 92px; }
 .game .permata { background: #f3bd4f; outline: 2px solid #93611f; box-shadow: none; }
 .game .kartu { line-height: 1.45; }
 .login-page .auth { background: #fff3db; color: #452d1c; border: 3px solid #805632; }

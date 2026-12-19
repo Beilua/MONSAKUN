@@ -1,7 +1,8 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
-import { RUANG, gambarKarakter } from "./tema.js";
+import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
   const [soal, setSoal] = useState(null);
@@ -173,6 +174,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         ))}
       </ol>
       <div className="panggung">
+        <img className="latar" src={gambarRuang(level)} alt="" />
         {Array.from({ length: totalTahap }, (_, i) => <i key={i} className={`permata${i + 1 <= tahap ? " dilewati" : ""}`} style={{ left: `${12 + i * (60 / Math.max(1, totalTahap - 1))}%` }} />)}
         <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${posisiHero}%` }} />
         {babakGoblin && !(terakhir && status?.selesai) && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
@@ -207,7 +209,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                 <button className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
                 <button onClick={() => setSusunan([])}>Ulangi susunan</button>
               </div>
-              {seret && <div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>}
+              {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
             </>
           )}
           {status.tersusun && !status.selesai && (
