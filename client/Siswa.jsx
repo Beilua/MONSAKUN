@@ -18,6 +18,10 @@ const MENU = [
 
 const primary = ["beranda", "peta", "koleksi", "biodata"];
 
+function LibraryIcon({ name }) {
+  return <i className={"library-icon " + name} aria-hidden="true"/>;
+}
+
 function Sidebar({ page, buka, logout }) {
   const [more, setMore] = useState(!primary.includes(page));
   const toggle = useRef(null);
@@ -130,6 +134,7 @@ export default function Siswa({ user, setUser, keluar }) {
       <main className="isi">
         {page === "peta" ? <h1 className="map-title">{judul}</h1> : <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
           {PAGE_ART[page] && <img className="chapter-art" src={`/img/i_${PAGE_ART[page]}.png`} alt="" />}
+          {page === "beranda" && <LibraryIcon name="books"/>}
           <div className="kotak"><h1>{page === "beranda" ? `Selamat datang, ${user.nama}!` : judul}</h1><div>{sub}</div></div>
           <div className="kotak info">
             {page !== "beranda" && <Companion pet={companion} />}
@@ -145,7 +150,7 @@ export default function Siswa({ user, setUser, keluar }) {
               {berikut && (
                 <section className="home-quest">
                   <div>
-                    <p className="home-label">Level {berikut.level} · Petualangan pecahan</p>
+                    <p className="home-label"><LibraryIcon name="lantern"/>Level {berikut.level} · Petualangan pecahan</p>
                     <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
                     <progress className="quest-progress" aria-label="Progres level" value={berikut.done} max={berikut.total || 1} />
                     <p>{berikut.done} dari {berikut.total} soal selesai</p>
@@ -159,7 +164,7 @@ export default function Siswa({ user, setUser, keluar }) {
                 </section>
               )}
               <section className="home-pets">
-                <h2>{companion ? "Teman petualanganmu" : "Pilih temanmu"}</h2>
+                <h2><LibraryIcon name="paw"/>{companion ? "Teman petualanganmu" : "Pilih temanmu"}</h2>
                 <p aria-live="polite">{companion ? `${companion.label} siap menemanimu.` : "Siapa yang mau kamu ajak belajar?"}</p>
                 <div className="pet-choices">
                   {PETS.map((pet) => (
@@ -182,12 +187,12 @@ export default function Siswa({ user, setUser, keluar }) {
               </section>
               <section className="home-progress">
                 <h2>Petualanganmu sejauh ini</h2>
-                <dl>{[["Soal selesai", soalSelesai], ["Level tuntas", tuntas], ["Bintang", bintang]].map(([label, value]) =>
-                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                <dl>{[["Soal selesai", soalSelesai, "scroll"], ["Level tuntas", tuntas, "trophy"], ["Bintang", bintang, "star"]].map(([label, value, icon]) =>
+                  <div key={label}><dt>{label}</dt><dd><LibraryIcon name={icon}/>{value}</dd></div>)}</dl>
               </section>
               <nav className="home-links" aria-label="Aksi siswa">
                 {[[ "catatan", "Cara bermain"], ["peta", "Pilih level"], ["koleksi", "Lihat koleksi"]].map(([id,label]) =>
-                  <button key={id} onClick={() => buka(id)}><Ikon nama={id} />{label}<span aria-hidden="true">→</span></button>)}
+                  <button key={id} onClick={() => buka(id)}><LibraryIcon name={id}/>{label}<span aria-hidden="true">→</span></button>)}
               </nav>
             </div>
           )}
