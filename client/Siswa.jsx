@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import "./dashboard.css";
+import Companion from "./Companion.jsx";
+import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
 import { RUANG, KARAKTER, gambarRuang, gambarKarakter } from "./tema.js";
 import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
 
-const PETS = [{ id: "cat", label: "Kucing" }, { id: "chicken", label: "Ayam" }, { id: "hamster", label: "Hamster" }];
+const PAGE_ART = { biodata: "candle", ringkasan: "books", misi: "moon", koleksi: "pumpkin", skor: "moon", peta: "candle", catatan: "books" };
 
 const MENU = [
   ["beranda", "Beranda", "Siap melanjutkan petualangan?"], ["biodata", "Biodata", "Lengkapi datamu dan pilih karakter."],
@@ -24,7 +25,11 @@ export default function Siswa({ user, setUser, keluar }) {
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
-  const [companion, setCompanion] = useState(null);
+  const [petState, setPetState] = useState(() => companionState(user));
+  const [pendingPet, setPendingPet] = useState(null);
+  const [savingPet, setSavingPet] = useState(false);
+  const [petError, setPetError] = useState("");
+  const companion = PETS.find((pet) => pet.id === petState.id);
   const refresh = useRef(0);
 
   useEffect(() => {
@@ -39,7 +44,7 @@ export default function Siswa({ user, setUser, keluar }) {
     Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
       .then(([a, b]) => {
         if (request !== refresh.current) return;
-        setLevels(a.levels); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
+        setPetState(a.companion); setLevels(a.levels); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
       })
       .catch((e) => {
         if (request === refresh.current) e.status === 401 ? keluar() : setError(e.message);
@@ -52,8 +57,26 @@ export default function Siswa({ user, setUser, keluar }) {
     muat();
   }
 
+  async function savePet(pet) {
+    setSavingPet(true);
+    setPetError("");
+    try {
+      const data = await api("/companion", "PUT", { id: pet.id, revision: petState.revision });
+      ++refresh.current;
+      setPetState(data.companion);
+      setPendingPet(null);
+      muat();
+    } catch (e) {
+      setPetError(e.message);
+      setPendingPet(null);
+      muat();
+    } finally {
+      setSavingPet(false);
+    }
+  }
+
   if (main) {
-    return <Game level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
+    return <Game companion={companion} level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
   }
 
@@ -67,7 +90,7 @@ export default function Siswa({ user, setUser, keluar }) {
   const [, judul, sub] = MENU.find((m) => m[0] === page);
 
   return (
-    <div className={page === "beranda" ? "dasbor beranda-piksel" : "dasbor"}>
+    <div className="dasbor beranda-piksel">
       <nav className="sisi" aria-label="Menu utama">
         <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
         {MENU.map(([k, label]) => (
@@ -76,13 +99,14 @@ export default function Siswa({ user, setUser, keluar }) {
           </button>
         ))}
         <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
-        {page !== "beranda" && <img className="burung" src="/img/owl.png" alt="" />}
         <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
       </nav>
       <main className="isi">
-        <header className="banner">
+        <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
+          {PAGE_ART[page] && <img className="chapter-art" src={`/img/i_${PAGE_ART[page]}.png`} alt="" />}
           <div className="kotak"><h1>{page === "beranda" ? `Selamat datang, ${user.nama}!` : judul}</h1><div>{sub}</div></div>
           <div className="kotak info">
+            {page !== "beranda" && <Companion pet={companion} />}
             <div>Kelas {user.kelas || "-"}<br />Peringkat #{saya?.peringkat ?? "-"}<br />Rata-rata {rata}</div>
             <img src={gambarKarakter(user.karakter)} alt="Karaktermu" />
           </div>
@@ -97,29 +121,41 @@ export default function Siswa({ user, setUser, keluar }) {
                   <div>
                     <p className="home-label">Level {berikut.level} · Petualangan pecahan</p>
                     <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
+                    <progress className="quest-progress" aria-label="Progres level" value={berikut.done} max={berikut.total || 1} />
                     <p>{berikut.done} dari {berikut.total} soal selesai</p>
                     <button className="pixel-button" onClick={() => setMain(berikut.level)}>
                       {berikut.done ? "Lanjutkan" : "Mulai"} level <span aria-hidden="true">→</span>
                     </button>
                   </div>
-                  <div className="fraction-art" aria-hidden="true"><i /><i /><i /><i /></div>
+                  <div className="reading-room" aria-hidden="true">
+                    <Companion pet={companion} />
+                  </div>
                 </section>
               )}
               <section className="home-pets">
                 <h2>{companion ? "Teman petualanganmu" : "Pilih temanmu"}</h2>
-                <p aria-live="polite">{companion ? `${companion.label} siap menemanimu.` : "Pilih teman untuk menemanimu belajar."}</p>
+                <p aria-live="polite">{companion ? `${companion.label} siap menemanimu.` : "Siapa yang mau kamu ajak belajar?"}</p>
                 <div className="pet-choices">
                   {PETS.map((pet) => (
-                    <button key={pet.id} aria-pressed={companion?.id === pet.id} disabled={Boolean(companion && companion.id !== pet.id)}
-                      onClick={() => setCompanion(pet)}>
+                    <button key={pet.id} aria-pressed={companion?.id === pet.id} disabled={savingPet || (companion && companion.id !== pet.id && petState.switches < 1)}
+                      onClick={() => { if (!companion) savePet(pet); else if (pet.id !== companion.id) setPendingPet(pet); }}>
                       <span className="pet-sprite" aria-hidden="true" style={{ backgroundImage: `url(/img/dashboard/mameya/${pet.id}.png)` }} />
                       <span>{companion?.id === pet.id && "✓ "}{pet.label}</span>
                     </button>
                   ))}
                 </div>
+                {companion && <p className="switch-balance">{petState.switches
+                  ? `Kesempatan ganti teman: ${petState.switches}`
+                  : "Dapatkan bintang baru untuk mengganti teman."}</p>}
+                {pendingPet && <div className="switch-confirm">
+                  <p>Pakai 1 kesempatan untuk memilih {pendingPet.label}?</p>
+                  <button disabled={savingPet} onClick={() => savePet(pendingPet)}>Ya, ganti</button>
+                  <button disabled={savingPet} onClick={() => setPendingPet(null)}>Batal</button>
+                </div>}
+                {petError && <p role="alert" className="error">{petError}</p>}
               </section>
               <section className="home-progress">
-                <h2>Progres belajarmu</h2>
+                <h2>Petualanganmu sejauh ini</h2>
                 <dl>{[["Soal selesai", soalSelesai], ["Level tuntas", tuntas], ["Bintang", bintang]].map(([label, value]) =>
                   <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
               </section>
@@ -231,12 +267,12 @@ function Tutorial({ karakter }) {
   return (
     <section className="kartu panduan">
       <header className="pemandu">
-        <img src="/img/owl.png" alt="Burung hantu Monsakun" />
-        <div><h2>Cara bermain</h2><p>Ikuti aku melewati goblin penjaga!</p></div>
+        <img src="/img/i_books.png" alt="" />
+        <div><h2>Cara bermain</h2><p>Ayo belajar melewati goblin penjaga!</p></div>
       </header>
       <ol className="langkah-panduan">
         <li>
-          <div className="adegan-panduan" style={{ backgroundImage: `url(${gambarRuang(1)})` }}>
+          <div className="adegan-panduan">
             <img src={gambarKarakter(karakter)} alt="" /><span aria-hidden="true">→</span><img src="/img/goblin.png" alt="" />
           </div>
           <h3>1. Temui goblin</h3><p>Tekan Maju tiga kali untuk sampai ke penjaga.</p>

@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import { validasiDataLokal } from "./data-format.js";
+import { levelStars } from "../shared/companions.js";
 import { hitungStreak, MIN_SOAL_RANKING } from "./nilai.js";
 
 export class StoreConflict extends Error {}
@@ -14,6 +15,33 @@ export const mutationContext = new AsyncLocalStorage();
 function checkMutation() {
   if (mutationContext.getStore()?.destroyed) {
     throw new StoreUnavailable("Permintaan sudah terputus.");
+  }
+}
+
+function localLevels(active, allProgress) {
+  const solved = new Map(allProgress.filter((p) => p.solved_at).map((p) => [p.question_id, p]));
+  const levels = new Map();
+  for (const q of active) {
+    const stats = levels.get(q.level) ?? { level: q.level, total: 0, done: 0, skor: 0, base: 0 };
+    stats.total++;
+    const p = solved.get(q.id);
+    if (p) {
+      stats.done++;
+      stats.skor += p.score;
+      stats.base += p.base;
+    }
+    levels.set(q.level, stats);
+  }
+  return levels;
+}
+
+function creditLocalStars(db, user) {
+  const active = db.questions.filter((q) => q.kelas === user.kelas && !q.archived);
+  const progress = db.progress.filter((row) => row.student_id === user.id);
+  user.mascot_stars ??= [0, 0, 0, 0, 0];
+  for (const level of localLevels(active, progress).values()) {
+    const i = level.level - 1;
+    user.mascot_stars[i] = Math.max(user.mascot_stars[i], levelStars(level));
   }
 }
 
@@ -221,6 +249,10 @@ function fileStore(path) {
       }
     }
     validasiDataLokal(db);
+    for (const user of db.users.filter((u) => u.role === "siswa")) {
+      user.mascot_revision ??= 0;
+      creditLocalStars(db, user);
+    }
     return db;
   };
   let loaded;
@@ -269,6 +301,9 @@ function fileStore(path) {
       const updated = { ...row, ...changes };
       checkUnique(table, db[table], updated);
       Object.assign(row, changes);
+      if (table === "questions" && (changes.archived !== undefined || changes.level !== undefined)) {
+        for (const student of db.users.filter((u) => u.role === "siswa" && u.kelas === row.kelas)) creditLocalStars(db, student);
+      }
       return structuredClone(row);
     });
   }
@@ -285,19 +320,7 @@ function fileStore(path) {
       const selected = active.filter((q) => q.id === questionId || q.level === level);
       const ids = new Set(selected.map((q) => q.id));
       const allProgress = db.progress.filter((p) => p.student_id === user.id);
-      const solved = new Map(allProgress.filter((p) => p.solved_at).map((p) => [p.question_id, p]));
-      const levels = new Map();
-      for (const q of active) {
-        const stats = levels.get(q.level) ?? { level: q.level, total: 0, done: 0, skor: 0, base: 0 };
-        stats.total++;
-        const p = solved.get(q.id);
-        if (p) {
-          stats.done++;
-          stats.skor += p.score;
-          stats.base += p.base;
-        }
-        levels.set(q.level, stats);
-      }
+      const levels = localLevels(active, allProgress);
       return structuredClone({
         levels: [...levels.values()], questions: selected, streak: hitungStreak(allProgress),
         progress: allProgress.filter((p) => p.question_id === questionId || ids.has(p.question_id)),
@@ -349,6 +372,7 @@ function fileStore(path) {
     async save(table, rows) {
       await change((db) => {
         for (const row of rows) {
+          if (table === "users" && row.role === "siswa") row.mascot_revision ??= 0;
           checkUnique(table, db[table], row);
           const index = db[table].findIndex((existing) => existing.id === row.id);
           if (index < 0) {
@@ -368,7 +392,7 @@ function fileStore(path) {
         if (db.users.some(match({ id: user.id })) || db.sessions.some(match({ id: session.id }))) {
           throw new StoreConflict("23505");
         }
-        db.users.push(user);
+        db.users.push({ ...user, mascot_revision: 0 });
         db.sessions.push({ ...session, user_id: user.id });
       });
     },
@@ -393,6 +417,7 @@ function fileStore(path) {
           }
           db.progress[index] = { ...row, id: db.progress[index].id };
         }
+        if (row.solved_at) creditLocalStars(db, current);
         current.progress_version = version;
         return true;
       });

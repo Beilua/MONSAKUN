@@ -36,7 +36,7 @@ Setelah mengubah file di folder client/, jalankan lagi `npm run build`.
    Siswa bisa registrasi sendiri bila KODE_KELAS diisi, atau akunnya dibuat guru lewat menu Data Siswa.
    Di komputer lokal registrasi terbuka tanpa kode.
 
-Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `supabase.sql`, lalu jalankan versi baru. Migrasi mengisi versi soal pada progres lama dari konten yang tersedia saat migrasi. Jika ada data lama yang tidak valid, transaksi dibatalkan. Perbaiki baris yang disebut dalam pesan PostgreSQL lalu jalankan ulang skrip. Pada mode lokal, startup melaporkan ID data yang tidak valid dan tidak menimpa file.
+Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `supabase.sql`, lalu jalankan versi baru. Migrasi juga mencatat bintang per level yang sudah ada sebagai kesempatan mengganti teman. Pilihan pertama gratis. Setiap bintang baru memberi satu kesempatan, dan mengganti teman tidak mengurangi bintang level. Pilihan dan sisa kesempatan tersimpan di akun siswa. Migrasi mengisi versi soal pada progres lama dari konten yang tersedia saat migrasi. Jika ada data lama yang tidak valid, transaksi dibatalkan. Perbaiki baris yang disebut dalam pesan PostgreSQL lalu jalankan ulang skrip. Pada mode lokal, startup melaporkan ID data yang tidak valid dan tidak menimpa file.
 
 ### Kelas dan riwayat penilaian
 
@@ -68,6 +68,7 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 | GET | /api/auth/config | publik |
 | GET | /api/me, /api/leaderboard | masuk |
 | PUT | /api/me | siswa |
+| PUT | /api/companion | siswa |
 | GET | /api/levels, /api/levels/:id/questions | siswa |
 | POST | /api/questions/:id/start, /api/questions/:id/answer | siswa |
 | GET, POST | /api/admin/students (?search=) | guru |

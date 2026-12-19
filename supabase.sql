@@ -421,6 +421,51 @@ as $$
     'more', (select count(*) > page_size from page));
 $$;
 
+alter table public.users add column if not exists mascot text check (mascot in ('cat','chicken','hamster'));
+alter table public.users add column if not exists mascot_revision integer not null default 0 check (mascot_revision >= 0);
+alter table public.users add column if not exists mascot_stars integer[] not null default array[0,0,0,0,0];
+
+-- Preserve the best star count for each level even when the class question bank changes.
+create or replace function public.credit_mascot_stars(student text, class_name text)
+returns void language sql set search_path = '' as $$
+  with levels as (
+    select q.level, case when count(p.solved_at) <> count(*) then 0
+      when sum(p.base) >= 90 * count(*) then 3 when sum(p.base) >= 70 * count(*) then 2 else 1 end as stars
+    from public.questions q left join public.progress p on p.student_id = student
+      and p.question_id = q.id and p.solved_at is not null
+    where q.kelas = class_name and not q.archived group by q.level
+  )
+  update public.users u set mascot_stars = array(
+    select greatest(u.mascot_stars[n], coalesce(l.stars,0)) from generate_series(1,5) n
+      left join levels l on l.level = n order by n)
+    where u.id = student and exists (select 1 from levels l where l.stars > u.mascot_stars[l.level]);
+$$;
+create or replace function public.credit_completed_problem()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  perform public.credit_mascot_stars(new.student_id, (select kelas from public.users where id=new.student_id));
+  return new;
+end $$;
+drop trigger if exists mascot_problem_credit on public.progress;
+create trigger mascot_problem_credit after insert or update of solved_at on public.progress
+  for each row when (new.solved_at is not null) execute function public.credit_completed_problem();
+
+create or replace function public.credit_changed_level()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  perform public.credit_mascot_stars(id, kelas) from public.users where kelas = new.kelas and role = 'siswa';
+  return new;
+end $$;
+drop trigger if exists mascot_level_credit on public.questions;
+create trigger mascot_level_credit after update of archived,level on public.questions for each row
+  when (old.archived <> new.archived or old.level <> new.level) execute function public.credit_changed_level();
+
+select public.credit_mascot_stars(id, kelas) from public.users where role='siswa';
+revoke all on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
+  from public, anon, authenticated;
+grant execute on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
+  to service_role;
+
 create or replace function public.monsakun_ready()
 returns boolean language sql stable set search_path = ''
 as $$ select true; $$;

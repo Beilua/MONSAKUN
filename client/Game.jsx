@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
+import Companion from "./Companion.jsx";
+import { RUANG, gambarKarakter } from "./tema.js";
 
-export default function Game({ level, karakter, adaLanjut, selesai }) {
+export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
   const [langkah, setLangkah] = useState(0);
@@ -67,7 +68,7 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
   }, [status?.selesai, Boolean(status)]);
 
   if (!soal) {
-    return <main className="game"><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
+    return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
   }
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
@@ -155,10 +156,10 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
       <header className="baris">
         <button onClick={() => selesai()}>Kembali ke peta</button>
         <h1>Level {level}: {RUANG[level - 1][0]}</h1>
+        {!status?.selesai && <Companion pet={companion} />}
         <b>Soal {no + 1} / {soal.length}</b>
       </header>
       <div className="panggung">
-        <img className="latar" src={gambarRuang(level)} alt="" />
         {[0, 1, 2].map((i) => langkah <= i && !lolos && <i key={i} className="permata" style={{ left: `${24 + i * 17}%` }} />)}
         <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${lolos ? 84 : 4 + langkah * 19}%` }} />
         {!lolos && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
@@ -215,6 +216,7 @@ export default function Game({ level, karakter, adaLanjut, selesai }) {
           <p role="status" className={hasil?.benar ? "benar" : "error"}>{error || hasil?.pesan}</p>
           {status.selesai && (
             <>
+              <Companion pet={companion} happy />
               <p>Goblin menyingkir! Jawaban: <b>{status.hasil}</b></p>
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>

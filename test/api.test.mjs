@@ -140,6 +140,11 @@ try {
   assert.equal((await call(first + "/answer", "POST", { susunan: bank[0].solutions[0] })).status, 409);
   assert.equal((await call("/me", "PUT", { hobi: {}, karakter: 8 })).status, 400);
   assert.equal((await call("/me", "PUT", { karakter: 8 })).status, 400);
+  const choosePet = (id, revision) => call("/companion", "PUT", { id, revision });
+  assert.deepEqual((await call("/levels")).companion, { id: null, revision: 0, switches: 0 });
+  assert.equal((await choosePet("owl", 0)).status, 400);
+  assert.equal((await choosePet("cat", 0)).companion.id, "cat");
+  assert.equal((await choosePet("chicken", 1)).status, 409);
   const lv1 = (await call("/levels/1/questions")).questions;
   assert.ok(!["solutions", "jawaban", "terima"].some((k) => k in lv1[0]), "kunci bocor");
 
@@ -181,6 +186,16 @@ try {
   assert.deepEqual(Object.keys(r1).sort(), ["karakter", "layak", "nama", "peringkat", "rata", "saya"]);
   assert.equal((await call("/levels")).levels[0].bintang, 3);
   assert.equal((await call("/me", "PUT", { hobi: "membaca", karakter: 4 })).user.hobi, "membaca");
+
+  const earned = (await call("/levels")).companion.switches;
+  assert.ok(earned >= 3);
+  const switches = await Promise.all([choosePet("hamster", 1), choosePet("hamster", 1)]);
+  assert.ok(switches.every((r) => r.companion.switches === earned - 1));
+  assert.equal((await choosePet("chicken", 1)).status, 409);
+  await call("/auth/logout", "POST", {});
+  await masuk("siswa", "000123", "siswa123");
+  assert.deepEqual((await call("/levels")).companion, { id: "hamster", revision: 2, switches: earned - 1 });
+  assert.equal((await call("/me")).user.karakter, 4);
 
   const reg = (o) => call("/auth/register", "POST", { nama: "Sari Dewi", password: "rahasia1", ...o });
   assert.equal((await reg({ nama: "guru" })).status, 409);
@@ -244,6 +259,9 @@ try {
 
   const legacyClasses = structuredClone(db);
   const legacyStudent = legacyClasses.users.find((u) => u.role === "siswa");
+  delete legacyStudent.mascot;
+  delete legacyStudent.mascot_revision;
+  delete legacyStudent.mascot_stars;
   legacyStudent.kelas = "4B";
   for (const q of legacyClasses.questions) delete q.kelas;
   for (const p of legacyClasses.progress) delete p.snapshot;
@@ -253,6 +271,9 @@ try {
   const legacyGame = await legacyStore.gameState(legacyStudent, 1);
   assert.equal(legacyGame.questions.length, 10);
   assert.equal(legacyGame.levels.find((level) => level.level === 1).done, 10);
+  const [migratedStudent] = await legacyStore.list("users", { id: legacyStudent.id });
+  assert.equal(migratedStudent.mascot_stars[0], 3);
+  assert.equal(migratedStudent.mascot_revision, 0);
   const legacyQuestion = legacyGame.questions[0];
   assert.match(legacyQuestion.id, /^legacy-/);
   const migratedAttempt = legacyGame.progress.find((p) => p.question_id === legacyQuestion.id);

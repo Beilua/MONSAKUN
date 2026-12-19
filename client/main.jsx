@@ -5,6 +5,7 @@ import Login from "./Login.jsx";
 import Siswa from "./Siswa.jsx";
 import Guru from "./Guru.jsx";
 import "./style.css";
+import "./dashboard.css";
 
 function App() {
   const [user, setUser] = useState(undefined);

@@ -1,3 +1,4 @@
+import { PETS, levelStars, companionState } from "../shared/companions.js";
 import { randomUUID } from "node:crypto";
 import { hitungPoin, isianBenar, SYARAT_STREAK } from "./nilai.js";
 import { Err, bilangan, halaman, teks, wajib } from "./request.js";
@@ -34,8 +35,7 @@ export function gameRoutes(route, store) {
     let terbuka = true;
     return levels.sort((a, b) => a.level - b.level).map(({ base, ...level }) => {
       const complete = level.done === level.total;
-      const average = base / level.total;
-      const result = { ...level, terbuka, bintang: !complete ? 0 : average >= 90 ? 3 : average >= 70 ? 2 : 1 };
+      const result = { ...level, terbuka, bintang: levelStars({ ...level, base }) };
       terbuka = terbuka && complete;
       return result;
     });
@@ -129,7 +129,23 @@ export function gameRoutes(route, store) {
 
   route("GET", "/api/levels", "siswa", async ({ user }) => {
     const { levels } = await store.gameState(user);
-    return { levels: rekapLevel(levels) };
+    return { levels: rekapLevel(levels), companion: companionState(user) };
+  });
+  route("PUT", "/api/companion", "siswa", async ({ user, body }) => {
+    wajib(PETS.some((pet) => pet.id === body.id) && Number.isSafeInteger(body.revision)
+      && body.revision >= 0, "Pilihan teman tidak valid.");
+    const state = companionState(user);
+    if (state.id === body.id) return { companion: state };
+    wajib(body.revision === state.revision, "Pilihan teman berubah. Periksa kembali.", 409);
+    wajib(!state.id || state.switches > 0, "Dapatkan bintang baru untuk mengganti teman.", 409);
+    const saved = await store.updateUser(
+      { id: user.id, role: "siswa", mascot_revision: state.revision },
+      { mascot: body.id, mascot_revision: state.revision + 1 },
+    );
+    if (saved) return { companion: companionState(saved) };
+    const [latest] = await store.list("users", { id: user.id, role: "siswa" });
+    wajib(latest?.mascot === body.id, "Pilihan teman berubah. Periksa kembali.", 409);
+    return { companion: companionState(latest) };
   });
   route("GET", "/api/levels/:id/questions", "siswa", async ({ user, params }) => {
     const requested = bilangan(params[0]);
