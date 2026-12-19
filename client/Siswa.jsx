@@ -1,9 +1,10 @@
+import Castle from "./Castle.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
-import { RUANG, KARAKTER, gambarRuang, gambarKarakter } from "./tema.js";
+import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
 import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
 
 const PAGE_ART = { biodata: "candle", ringkasan: "books", misi: "moon", koleksi: "pumpkin", skor: "moon", peta: "candle", catatan: "books" };
@@ -86,6 +87,7 @@ export default function Siswa({ user, setUser, keluar }) {
   useEffect(muat, [muat]);
 
   function buka(halaman) {
+    window.scrollTo(0, 0);
     setPage(halaman);
     muat();
   }
@@ -235,15 +237,7 @@ export default function Siswa({ user, setUser, keluar }) {
           </>}
 
           {page === "peta" && (
-            <div className="peta">
-              {levels.map((l) => (
-                <button key={l.level} disabled={!l.terbuka} onClick={() => setMain(l.level)}>
-                  <img src={gambarRuang(l.level)} alt="" />
-                  <b>Level {l.level} · {RUANG[l.level - 1][0]}</b>
-                  <span>{RUANG[l.level - 1][1]} · {l.terbuka ? `${l.done}/${l.total} soal` : "Terkunci"}</span>
-                </button>
-              ))}
-            </div>
+            <Castle levels={levels} pet={companion} start={setMain} />
           )}
 
           {page === "catatan" && <Tutorial karakter={user.karakter} />}
