@@ -26,6 +26,7 @@ export default function Login({ onSuccess }) {
           <FormDaftar aktif={daftar} config={config} onSuccess={onSuccess} />
           <aside className="geser">
             <img className="login-library" src="/img/dashboard/reading-room.png" alt="" />
+            <img className="login-owl" src="/img/owl.png" alt="Burung hantu pemandu Monsakun" />
             <h2>{daftar ? "Sudah punya akun?" : "Halo, Petualang!"}</h2>
             <p>{daftar ? "Masuk dan lanjutkan petualanganmu." : "Belum punya akun? Daftar dulu untuk membuka pintu perpustakaan."}</p>
             <button type="button" onClick={() => setMode(daftar ? "login" : "daftar")}>{daftar ? "Ke halaman Login" : "Buat akun baru"}</button>

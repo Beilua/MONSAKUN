@@ -18,6 +18,10 @@ input[type=checkbox] { min-height: 0; }
 :focus-visible { outline: 3px solid #7fe3e0; outline-offset: 3px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 14px; }
 .baris { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.pilih-level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pilih-level b { margin-right: 4px; }
+.pilih-level button { min-width: 44px; }
+.pilih-level button[aria-pressed=true] { background: #ffc857; border-color: #6b4226; box-shadow: inset 0 -3px 0 #a86a1c; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .error { color: #c0392b; font-weight: 800; }
 .benar { color: #2f7a3a; font-weight: 800; }
@@ -80,6 +84,8 @@ input[type=checkbox] { min-height: 0; }
 .info img { width: 52px; height: 68px; object-fit: contain; }
 .konten { max-width: 900px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; animation: layar-masuk .24s ease-out both; }
 .konten.lebar { max-width: 1100px; }
+.konten-guru { animation: tab-naik .32s ease-out both; }
+@keyframes tab-naik { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 .kartu { background: #f1e4c6; color: #2a1608; border: 3px solid #8a5a32; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .kartu.baris { flex-direction: row; }
 .kartu h2 { color: #4a2c16; }
@@ -138,9 +144,9 @@ td ol { margin: 0; padding-left: 18px; }
 .game h1 { font-size: 26px; }
 .panggung { position: relative; aspect-ratio: 3 / 1; overflow: hidden; border: 6px solid #3a2418; border-radius: 8px; }
 .latar { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hero { position: absolute; bottom: 3%; height: 42%; transition: left .4s; }
+.hero { position: absolute; bottom: 3%; height: 42%; transform: translateX(-50%); transition: left .4s; }
 .goblin { position: absolute; left: 76%; bottom: 3%; height: 40%; }
-.permata { position: absolute; bottom: 22%; width: 2%; aspect-ratio: 1; background: #fff2a8; transform: rotate(45deg); box-shadow: 0 0 14px 6px rgba(255, 220, 90, .8); }
+.permata { position: absolute; bottom: 22%; width: 2%; aspect-ratio: 1; background: #fff2a8; transform: translateX(-50%) rotate(45deg); box-shadow: 0 0 14px 6px rgba(255, 220, 90, .8); }
 .model { font-size: 22px; color: #8a3f2a; }
 .slot { text-align: left; background: #fffaf0; border-style: dashed; }
 .deretan { display: flex; flex-wrap: wrap; gap: 10px; }

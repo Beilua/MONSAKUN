@@ -96,7 +96,7 @@
 body:has(.game) { background: #f7f2e4; }
 .game { color: #392817; }
 .game h1 { color: #59381f; }
-.game .panggung { background: #f1e3c8; border-color: #865b39; border-bottom: 12px solid #997049; aspect-ratio: 5 / 1; min-height: 92px; }
+.game .panggung { background: linear-gradient(rgba(241, 227, 200, .28), rgba(241, 227, 200, .28)), var(--latar-level) center / cover; border-color: #865b39; border-bottom: 12px solid #997049; aspect-ratio: 5 / 1; min-height: 92px; }
 .game .permata { background: #f3bd4f; outline: 2px solid #93611f; box-shadow: none; }
 .game .kartu { line-height: 1.45; }
 .login-page .auth { background: #fff3db; color: #452d1c; border: 3px solid #805632; }
@@ -112,8 +112,35 @@ body:has(.game) { background: #f7f2e4; }
 .login-page .geser { background: #603e2c; color: #fff3dc; border-radius: 24px; }
 .login-page .geser h2 { color: #ffe2a4; }
 .login-library { width: min(100%,260px); border: 4px solid #3e291e; border-radius: 12px; image-rendering: pixelated; }
+.login-page .geser { overflow: hidden; border: 4px solid #432918; box-shadow: inset 0 0 0 3px #8e6544; }
+.login-owl { width: 84px; height: 84px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 4px 0 #392314); }
+.owl-guide { display: block; width: 64px; height: 64px; object-fit: contain; margin: 0 auto 8px; image-rendering: pixelated; }
+.pemandu > img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+.home-pets .switch-confirm { padding: 12px; background: #f1dfbd; border: 2px solid #a8743f; }
+.home-pets .switch-confirm p { margin-bottom: 10px; }
+.game .hero { will-change: left; }
+.game-stages { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.game-stages li { min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; text-align: center; color: #684a32; background: #ecdfc6; border: 2px solid #c4a77f; }
+.game-stages li > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #d5c1a0; font-weight: 800; }
+.game-stages li small { font-size: 11px; }
+.game-stages li.aktif { color: #fff3d9; background: #65412e; border-color: #432918; }
+.game-stages li.aktif > span { color: #432918; background: #ffc857; }
+.game-stages li.tuntas { background: #eed9a8; border-color: #a8743f; }
+.game-stages li.tuntas > span { color: #fff3d9; background: #6b4226; }
+.game .permata.dilewati { opacity: .55; }
+@media (prefers-reduced-motion:no-preference) {
+ .game .hero { animation: hero-idle .65s steps(2,end) infinite alternate; }
+ .home-quest,.home-pets,.home-progress,.home-links button,.beranda-piksel .peta button { transition: transform .18s ease, box-shadow .18s ease; }
+ .home-quest:hover,.home-pets:hover,.home-progress:hover { box-shadow: 0 5px 0 #c0b79d; }
+}
+@keyframes hero-idle { to { transform: translateX(-50%) translateY(-3px); } }
+@media (prefers-reduced-motion:reduce) { .game .hero { animation:none; } }
 @media (max-width:740px) {
  .beranda-piksel .konten { min-width: 0; }
  .beranda-piksel .kartu:has(table) { overflow-x: auto; }
  .game { padding: 12px; }
+ .game-stages { gap: 4px; }
+ .game-stages li { padding: 6px 2px; }
+ .game-stages li b { font-size: 12px; }
+ .game-stages li small { font-size: 9px; }
 }

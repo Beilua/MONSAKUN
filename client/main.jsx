@@ -13,18 +13,19 @@ function App() {
   useEffect(() => {
     const bunyiKlik = new Audio("/audio/mixkit-select-click-1109.wav");
     const bunyiGeser = new Audio("/audio/mixkit-paper-slide-1530.wav");
+    let bunyiTerakhir = 0;
     bunyiKlik.preload = "auto";
     bunyiGeser.preload = "auto";
     const saatKlik = (event) => {
       if (!(event.target instanceof Element)) return;
       const kontrol = event.target.closest("button:not(:disabled), a, [role='button'], input[type='checkbox']:not(:disabled), summary");
       if (!kontrol) return;
-      const klik = bunyiKlik.cloneNode();
-      klik.play().catch(() => {});
-      if (kontrol.matches(".navigasi-siswa")) {
-        const geser = bunyiGeser.cloneNode();
-        geser.play().catch(() => {});
-      }
+      const now = performance.now();
+      if (now - bunyiTerakhir < 100) return;
+      bunyiTerakhir = now;
+      const audio = kontrol.matches(".navigasi-siswa, .navigasi-guru") ? bunyiGeser : bunyiKlik;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
     };
     document.addEventListener("click", saatKlik);
     return () => document.removeEventListener("click", saatKlik);

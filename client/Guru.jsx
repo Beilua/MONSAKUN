@@ -18,6 +18,7 @@ export default function Guru({ user, keluar }) {
   const [questionMore, setQuestionMore] = useState(false);
   const [form, setForm] = useState(null);
   const [pesan, setPesan] = useState("");
+  const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
   const studentRequest = useRef(0);
   const questionRequest = useRef(0);
 
@@ -98,12 +99,12 @@ export default function Guru({ user, keluar }) {
       <nav className="sisi" aria-label="Menu guru">
         <div className="papan"><small>Ruang</small><b>Guru</b><small>Monsakun</small></div>
         {[["siswa", "Data Siswa"], ["soal", "Bank Soal"], ["skor", "Peringkat"]].map(([k, l]) => (
-          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); setStudentPage(1); }}>{l}</button>
+          <button key={k} className="navigasi-guru" aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); setStudentPage(1); }}>{l}</button>
         ))}
-        <button onClick={keluar}>Keluar</button>
+        <button onClick={() => setKonfirmasiKeluar(true)}>Keluar</button>
       </nav>
       <main className="isi">
-        <div className="konten lebar">
+        <div key={tab} className="konten lebar konten-guru">
           <p role="status">{pesan}</p>
 
           {form && (
@@ -151,11 +152,13 @@ export default function Guru({ user, keluar }) {
           {tab === "soal" && (
             <section className="kartu">
               <div className="baris">
-                <label>Level <select value={level} onChange={(e) => {
-                  setLevel(Number(e.target.value)); setQuestionPage(1); setLoadedQuestionLevel(null); setForm(null);
-                }}>
-                  {Array.from({ length: 5 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-                </select></label>
+                <div className="pilih-level" role="group" aria-label="Pilih level soal">
+                  <b>Level</b>
+                  {Array.from({ length: 5 }, (_, i) => i + 1).map((n) => <button key={n} type="button"
+                    aria-pressed={level === n} onClick={() => {
+                      setLevel(n); setQuestionPage(1); setLoadedQuestionLevel(null); setForm(null);
+                    }}>{n}</button>)}
+                </div>
                 <button disabled={loadedQuestionLevel !== level}
                   onClick={() => setForm({ ...SOAL_KOSONG, level, nomor: questionMore ? "" : Math.max(0, ...questions.map((q) => q.nomor)) + 1 })}>Tambah soal</button>
               </div>
@@ -178,6 +181,19 @@ export default function Guru({ user, keluar }) {
           </>}
         </div>
       </main>
+      {konfirmasiKeluar && (
+        <div className="lapisan-dialog" onMouseDown={(e) => { if (e.target === e.currentTarget) setKonfirmasiKeluar(false); }}>
+          <section className="dialog-keluar" role="dialog" aria-modal="true" aria-labelledby="judul-dialog-keluar-guru" aria-describedby="isi-dialog-keluar-guru">
+            <div className="dialog-ornamen" aria-hidden="true">↪</div>
+            <h2 id="judul-dialog-keluar-guru">Yakin ingin keluar?</h2>
+            <p id="isi-dialog-keluar-guru">Kamu bisa masuk lagi kapan saja.</p>
+            <div className="dialog-aksi">
+              <button autoFocus onClick={() => setKonfirmasiKeluar(false)}>Tetap di sini</button>
+              <button className="utama" onClick={keluar}>Ya, keluar</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -99,7 +99,7 @@ export default function Siswa({ user, setUser, keluar }) {
           </button>
         ))}
         <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
-        <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
+        <div className="tips"><img className="owl-guide" src="/img/owl.png" alt="Burung hantu pemandu" /><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
       </nav>
       <main className="isi">
         <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
@@ -145,10 +145,10 @@ export default function Siswa({ user, setUser, keluar }) {
                   ))}
                 </div>
                 {companion && <p className="switch-balance">{petState.switches
-                  ? `Kesempatan ganti teman: ${petState.switches}`
+                  ? `Bintang untuk ganti teman: ${petState.switches}`
                   : "Dapatkan bintang baru untuk mengganti teman."}</p>}
                 {pendingPet && <div className="switch-confirm">
-                  <p>Pakai 1 kesempatan untuk memilih {pendingPet.label}?</p>
+                  <p>Gunakan 1 bintang untuk memilih {pendingPet.label}? Pilihan dan bintangmu tersimpan di akun.</p>
                   <button disabled={savingPet} onClick={() => savePet(pendingPet)}>Ya, ganti</button>
                   <button disabled={savingPet} onClick={() => setPendingPet(null)}>Batal</button>
                 </div>}
@@ -267,7 +267,7 @@ function Tutorial({ karakter }) {
   return (
     <section className="kartu panduan">
       <header className="pemandu">
-        <img src="/img/i_books.png" alt="" />
+        <img src="/img/owl.png" alt="Burung hantu pemandu Monsakun" />
         <div><h2>Cara bermain</h2><p>Ayo belajar melewati goblin penjaga!</p></div>
       </header>
       <ol className="langkah-panduan">
@@ -275,11 +275,11 @@ function Tutorial({ karakter }) {
           <div className="adegan-panduan">
             <img src={gambarKarakter(karakter)} alt="" /><span aria-hidden="true">→</span><img src="/img/goblin.png" alt="" />
           </div>
-          <h3>1. Temui goblin</h3><p>Tekan Maju tiga kali untuk sampai ke penjaga.</p>
+          <h3>1. Lewati lima tahap</h3><p>Kerjakan dua soal di setiap tahap. Soal dimulai dari yang paling mudah dan makin menantang.</p>
         </li>
         <li>
           <div className="contoh-kartu" aria-hidden="true"><span>4 bagian</span><span>Ambil 1</span><span>__</span></div>
-          <h3>2. Susun cerita</h3><p>Baca misi. Pilih kartu yang cocok secara berurutan, lalu tekan Periksa susunan.</p>
+          <h3>2. Susun cerita</h3><p>Baca misi. Pilih kartu yang cocok secara berurutan, lalu tekan Periksa susunan. Goblin menunggu di tahap terakhir.</p>
         </li>
         <li>
           <div className="contoh-pecahan" aria-hidden="true"><span />¼</div>

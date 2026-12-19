@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
-import { RUANG, gambarKarakter } from "./tema.js";
+import { RUANG, gambarKarakter, gambarRuang } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
+  const latarLevel = { "--latar-level": `url("${gambarRuang(level)}")` };
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
-  const [langkah, setLangkah] = useState(0);
   const [susunan, setSusunan] = useState([]);
   const [isian, setIsian] = useState("");
   const [status, setStatus] = useState(null); // keadaan soal dari server
@@ -20,10 +20,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const bunyiBenar = useRef(null);
   const bunyiPecahanBenar = useRef(null);
   const bunyiSalah = useRef(null);
-  const bunyiWoosh = useRef(null);
-  const posisiSebelumnya = useRef(null);
+  const bunyiGeser = useRef(null);
+  const progresSebelumnya = useRef(null);
 
-  const reset = () => { setLangkah(0); setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
+  const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
 
   useEffect(() => {
     setSoal(null); reset();
@@ -35,22 +35,28 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   }, [level]);
 
   const q = soal?.[no];
-  const bertemu = langkah >= 3;
-  const lolos = Boolean(status?.selesai);
+  const totalTahap = soal ? Math.ceil(soal.length / 2) : 5;
+  const tahap = Math.min(Math.floor(no / 2) + 1, totalTahap);
+  const giliran = (no % 2) + 1;
+  const soalTahap = soal ? Math.min(2, soal.length - (tahap - 1) * 2) : 2;
+  const awalBabakGoblin = Math.max(0, (soal?.length ?? 10) - 2);
+  const babakGoblin = no >= awalBabakGoblin;
+  const posisi = 12 + (tahap - 1) * (60 / Math.max(1, totalTahap - 1));
 
   useEffect(() => {
-    const posisi = lolos ? 84 : 4 + langkah * 19;
-    if (posisiSebelumnya.current !== null && posisiSebelumnya.current !== posisi) {
-      if (!bunyiWoosh.current) bunyiWoosh.current = new Audio("/audio/u_6e5q34wi4n-whoosh-313320.wav");
-      bunyiWoosh.current.currentTime = 0;
-      bunyiWoosh.current.play().catch(() => {});
+    const sekarang = { level, tahap, adaSoal: Boolean(soal) };
+    const dulu = progresSebelumnya.current;
+    if (dulu?.adaSoal && sekarang.adaSoal && dulu.level === level && dulu.tahap !== tahap) {
+      if (!bunyiGeser.current) bunyiGeser.current = new Audio("/audio/u_6e5q34wi4n-whoosh-313320.wav");
+      bunyiGeser.current.currentTime = 0;
+      bunyiGeser.current.play().catch(() => {});
     }
-    posisiSebelumnya.current = posisi;
-  }, [langkah, lolos]);
+    progresSebelumnya.current = sekarang;
+  }, [level, tahap, status?.selesai, babakGoblin, no, soal]);
 
-  // Saat bertemu goblin, server mencatat waktu mulai.
+  // Waktu soal mulai dihitung begitu soal terbuka.
   useEffect(() => {
-    if (!q || !bertemu) return undefined;
+    if (!q) return undefined;
     let aktif = true;
     api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
       if (!aktif) return;
@@ -59,7 +65,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       if (r.tersusun) setSusunan(r.susunan);
     }).catch((e) => setError(e.message));
     return () => { aktif = false; };
-  }, [q?.id, bertemu]);
+  }, [q?.id]);
 
   useEffect(() => {
     if (!status || status.selesai) return undefined;
@@ -68,10 +74,11 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   }, [status?.selesai, Boolean(status)]);
 
   if (!soal) {
-    return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
+    return <main className="game" style={latarLevel}><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
   }
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
+  const posisiHero = posisi;
 
   // susunan selalu sepanjang jumlah slot; null = kosong
   const isiSlot = Array.from({ length: q.slot }, (_, k) => susunan[k] ?? null);
@@ -152,33 +159,32 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const ke = (i) => { reset(); setNo(i); };
 
   return (
-    <main className="game">
+    <main className="game" style={latarLevel}>
       <header className="baris">
         <button onClick={() => selesai()}>Kembali ke peta</button>
         <h1>Level {level}: {RUANG[level - 1][0]}</h1>
         {!status?.selesai && <Companion pet={companion} />}
-        <b>Soal {no + 1} / {soal.length}</b>
+        <b>Tahap {tahap} / {totalTahap} · Soal {giliran} dari {soalTahap}</b>
       </header>
+      <ol className="game-stages" aria-label="Progres tahap">
+        {Array.from({ length: totalTahap }, (_, i) => (
+          <li key={i} className={i + 1 === tahap ? "aktif" : i + 1 < tahap ? "tuntas" : ""} aria-current={i + 1 === tahap ? "step" : undefined}>
+            <span>{i + 1}</span><b>Tahap {i + 1}</b><small>Soal {i * 2 + 1}–{Math.min(i * 2 + 2, soal.length)}</small>
+          </li>
+        ))}
+      </ol>
       <div className="panggung">
-        {[0, 1, 2].map((i) => langkah <= i && !lolos && <i key={i} className="permata" style={{ left: `${24 + i * 17}%` }} />)}
-        <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${lolos ? 84 : 4 + langkah * 19}%` }} />
-        {!lolos && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
+        {Array.from({ length: totalTahap }, (_, i) => <i key={i} className={`permata${i + 1 <= tahap ? " dilewati" : ""}`} style={{ left: `${12 + i * (60 / Math.max(1, totalTahap - 1))}%` }} />)}
+        <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${posisiHero}%` }} />
+        {babakGoblin && !(terakhir && status?.selesai) && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
       </div>
 
-      {!bertemu && (
-        <div className="kartu baris">
-          <button onClick={() => setLangkah((l) => Math.max(0, l - 1))}>Mundur</button>
-          <button className="utama" onClick={() => setLangkah((l) => l + 1)}>Maju</button>
-          <span>Jelajahi ruangan. Waktu mulai dihitung saat bertemu goblin.</span>
-        </div>
-      )}
+      {!status && <p role="status">{error || (babakGoblin ? "Goblin menghadang..." : "Membuka soal...")}</p>}
 
-      {bertemu && !status && <p role="status">{error || "Goblin muncul..."}</p>}
-
-      {bertemu && status && (
+      {status && (
         <section className="kartu">
           <div className="baris">
-            <h2>Rintangan Monsakun</h2>
+            <h2>{babakGoblin ? "Tantangan Goblin" : `Latihan Tahap ${tahap}`}</h2>
             {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
           </div>
           <p><strong className="model">{q.model}</strong></p>
@@ -217,7 +223,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
           {status.selesai && (
             <>
               <Companion pet={companion} happy />
-              <p>Goblin menyingkir! Jawaban: <b>{status.hasil}</b></p>
+              <p>{babakGoblin && terakhir ? "Goblin menyingkir!" : babakGoblin ? "Serangan tepat!" : "Soal berhasil!"} Jawaban: <b>{status.hasil}</b></p>
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
               )}
