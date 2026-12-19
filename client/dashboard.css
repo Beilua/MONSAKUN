@@ -96,7 +96,7 @@
 body:has(.game) { background: #f7f2e4; }
 .game { color: #392817; }
 .game h1 { color: #59381f; }
-.game .panggung { background: linear-gradient(rgba(241, 227, 200, .28), rgba(241, 227, 200, .28)), var(--latar-level) center / cover; border-color: #865b39; border-bottom: 12px solid #997049; aspect-ratio: 5 / 1; min-height: 92px; }
+.game .panggung { background: #f1e3c8; border-color: #865b39; border-bottom: 12px solid #997049; aspect-ratio: 5 / 1; min-height: 92px; }
 .game .permata { background: #f3bd4f; outline: 2px solid #93611f; box-shadow: none; }
 .game .kartu { line-height: 1.45; }
 .login-page .auth { background: #fff3db; color: #452d1c; border: 3px solid #805632; }
@@ -113,8 +113,6 @@ body:has(.game) { background: #f7f2e4; }
 .login-page .geser h2 { color: #ffe2a4; }
 .login-library { width: min(100%,260px); border: 4px solid #3e291e; border-radius: 12px; image-rendering: pixelated; }
 .login-page .geser { overflow: hidden; border: 4px solid #432918; box-shadow: inset 0 0 0 3px #8e6544; }
-.login-owl { width: 84px; height: 84px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 4px 0 #392314); }
-.owl-guide { display: block; width: 64px; height: 64px; object-fit: contain; margin: 0 auto 8px; image-rendering: pixelated; }
 .pemandu > img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
 .home-pets .switch-confirm { padding: 12px; background: #f1dfbd; border: 2px solid #a8743f; }
 .home-pets .switch-confirm p { margin-bottom: 10px; }

@@ -32,9 +32,11 @@ Setelah mengubah file di folder client/, jalankan lagi `npm run build`.
    - SUPABASE_SERVICE_KEY: secret key / service_role (RAHASIA, jangan taruh di client atau GitHub)
    - SESSION_SECRET: rahasia acak minimal 32 byte untuk production. Gunakan nilai yang sama setiap restart agar sesi yang masih berlaku tetap bisa dipakai.
    - ADMIN_USER dan ADMIN_PASSWORD: nama pengguna guru dan sandi 12–256 karakter untuk pembuatan akun cloud pertama.
-4. `npm start`. Pada log harus tertulis "cloud (Supabase)". Basis data baru mendapatkan 50 soal dan akun guru secara otomatis.
+4. Jalankan `npm run check:supabase` untuk memeriksa koneksi dan akses tabel tanpa mengubah data. Setelah berhasil, jalankan `npm start`. Pada log harus tertulis "cloud (Supabase)". Basis data baru mendapatkan 50 soal dan akun guru secara otomatis.
    Siswa bisa registrasi sendiri bila KODE_KELAS diisi, atau akunnya dibuat guru lewat menu Data Siswa.
-   Di komputer lokal registrasi terbuka tanpa kode.
+   Dalam mode file lokal, registrasi terbuka tanpa kode. Mode Supabase di laptop tetap memerlukan kode kelas.
+
+Untuk rekan satu tim, gunakan Node.js 22+, jalankan `npm ci`, lalu buat .env di komputer rekan. Git mengabaikan .env. Ambil Project URL dari proyek yang sama dan secret key melalui akses dashboard tim atau pengelola kata sandi. Samakan SESSION_SECRET dan pengaturan kelas pada server yang berbagi database. Jalankan pemeriksaan di atas, lalu buka http://127.0.0.1:3000 setelah server menyala. Akun dan progres tersimpan bersama. Data dari data/db-v3.json tidak otomatis disalin ke Supabase.
 
 Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `supabase.sql`, lalu jalankan versi baru. Migrasi juga mencatat bintang per level yang sudah ada sebagai kesempatan mengganti teman. Pilihan pertama gratis. Setiap bintang baru memberi satu kesempatan, dan mengganti teman tidak mengurangi bintang level. Pilihan dan sisa kesempatan tersimpan di akun siswa. Migrasi mengisi versi soal pada progres lama dari konten yang tersedia saat migrasi. Jika ada data lama yang tidak valid, transaksi dibatalkan. Perbaiki baris yang disebut dalam pesan PostgreSQL lalu jalankan ulang skrip. Pada mode lokal, startup melaporkan ID data yang tidak valid dan tidak menimpa file.
 
@@ -46,8 +48,8 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 
 ## 3. Online-kan (contoh: Render, Web Service)
 - Unggah folder ke GitHub (.env dan data/ sudah diabaikan .gitignore)
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
+- Build command: `npm ci && npm run build`
+- Start command: `node server/index.js`
 - Environment: semua isi .env ditambah NODE_ENV=production
 - Gunakan `GET /readyz` untuk probe readiness. `GET /healthz` menandakan proses HTTP hidup. Saat penyimpanan cloud belum siap, API merespons `503` dan server mencoba lagi dengan jeda bertahap hingga 15 detik. Pembersihan sesi berjalan di latar belakang.
 
@@ -85,6 +87,6 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 
 ## Batasan
 - Mode lokal memakai satu proses per file data. Instance cloud berbagi pembatas percobaan di PostgreSQL jika memakai `SESSION_SECRET` yang sama. Jika memakai reverse proxy, isi `TRUST_PROXY_IPS` dengan alamat proxy tepercaya yang menambahkan alamat koneksi langsung ke `X-Forwarded-For`. Tanpa pengaturan ini, pembatas memakai alamat koneksi langsung ke server. Pengguna yang berbagi satu alamat publik juga berbagi kuota per IP.
-- Mode cloud belum diuji terhadap Supabase sungguhan; uji dulu sebelum dipakai siswa.
+- Setelah deployment, buka URL HTTPS layanan, periksa /readyz, lalu coba daftar, keluar, dan masuk kembali dengan akun uji siswa. Bagikan URL layanan dan kode kelas kepada siswa.
 - Minta guru memeriksa bank soal sebelum uji coba.
 - Pastikan gambar latar dan karakter boleh dipakai sebelum dipublikasikan.

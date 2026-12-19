@@ -99,7 +99,7 @@ export default function Siswa({ user, setUser, keluar }) {
           </button>
         ))}
         <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
-        <div className="tips"><img className="owl-guide" src="/img/owl.png" alt="Burung hantu pemandu" /><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
+        <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
       </nav>
       <main className="isi">
         <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
@@ -145,10 +145,10 @@ export default function Siswa({ user, setUser, keluar }) {
                   ))}
                 </div>
                 {companion && <p className="switch-balance">{petState.switches
-                  ? `Bintang untuk ganti teman: ${petState.switches}`
+                  ? `Kesempatan ganti teman: ${petState.switches}`
                   : "Dapatkan bintang baru untuk mengganti teman."}</p>}
                 {pendingPet && <div className="switch-confirm">
-                  <p>Gunakan 1 bintang untuk memilih {pendingPet.label}? Pilihan dan bintangmu tersimpan di akun.</p>
+                  <p>Pakai 1 kesempatan untuk memilih {pendingPet.label}? Bintang levelmu tetap sama.</p>
                   <button disabled={savingPet} onClick={() => savePet(pendingPet)}>Ya, ganti</button>
                   <button disabled={savingPet} onClick={() => setPendingPet(null)}>Batal</button>
                 </div>}
@@ -267,7 +267,7 @@ function Tutorial({ karakter }) {
   return (
     <section className="kartu panduan">
       <header className="pemandu">
-        <img src="/img/owl.png" alt="Burung hantu pemandu Monsakun" />
+        <img src="/img/i_books.png" alt="" />
         <div><h2>Cara bermain</h2><p>Ayo belajar melewati goblin penjaga!</p></div>
       </header>
       <ol className="langkah-panduan">

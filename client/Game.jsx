@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
-import { RUANG, gambarKarakter, gambarRuang } from "./tema.js";
+import { RUANG, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
-  const latarLevel = { "--latar-level": `url("${gambarRuang(level)}")` };
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
   const [susunan, setSusunan] = useState([]);
@@ -74,7 +73,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   }, [status?.selesai, Boolean(status)]);
 
   if (!soal) {
-    return <main className="game" style={latarLevel}><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
+    return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
   }
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
@@ -159,7 +158,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const ke = (i) => { reset(); setNo(i); };
 
   return (
-    <main className="game" style={latarLevel}>
+    <main className="game">
       <header className="baris">
         <button onClick={() => selesai()}>Kembali ke peta</button>
         <h1>Level {level}: {RUANG[level - 1][0]}</h1>

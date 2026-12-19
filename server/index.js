@@ -1,13 +1,9 @@
+import { loadEnv } from "./load-env.js";
 import { pathToFileURL } from "node:url";
 import { startServer } from "./startup.js";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    process.loadEnvFile();
-  }
-  catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  loadEnv();
   const server = await startServer();
   let stopping = false;
   const stop = (code) => {

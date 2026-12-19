@@ -73,7 +73,10 @@ function cloudStore(url, key) {
       if (code === "23505" || code === "23503") {
         throw new StoreConflict(code);
       }
-      throw new StoreUnavailable(`Supabase HTTP ${res.status}${code ? ` (${code})` : ""}`);
+      const hint = res.status === 401 ? " Periksa secret key dan Project URL dari proyek yang sama."
+        : code === "PGRST202" || code === "42501" ? " Periksa skema dan izin dari supabase.sql pada proyek ini."
+        : "";
+      throw new StoreUnavailable(`Supabase HTTP ${res.status}${code ? ` (${code})` : ""}${hint}`);
     }
     try { return body ? JSON.parse(body) : null; }
     catch { throw new StoreUnavailable("Respons Supabase bukan JSON."); }
@@ -461,6 +464,12 @@ export function createStore(env = process.env) {
     const protocols = env.NODE_ENV === "production" ? ["https:"] : ["https:", "http:"];
     if (!url || !protocols.includes(url.protocol) || url.username || url.password || url.search || url.hash) {
       throw new Error("SUPABASE_URL harus berupa alamat proyek Supabase yang valid (HTTPS di production).");
+    }
+    if (url.pathname.replace(/\/$/, "").endsWith("/rest/v1")) {
+      throw new Error("Gunakan Project URL Supabase tanpa path seperti /rest/v1.");
+    }
+    if (env.SUPABASE_SERVICE_KEY.startsWith("sb_publishable_")) {
+      throw new Error("SUPABASE_SERVICE_KEY memerlukan secret key server (sb_secret_...).");
     }
     return cloudStore(url.href, env.SUPABASE_SERVICE_KEY);
   }
