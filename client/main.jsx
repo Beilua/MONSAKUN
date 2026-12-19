@@ -6,6 +6,7 @@ import Siswa from "./Siswa.jsx";
 import Guru from "./Guru.jsx";
 import "./style.css";
 import "./dashboard.css";
+import "./journey.css";
 
 function App() {
   const [user, setUser] = useState(undefined);

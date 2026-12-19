@@ -15,6 +15,39 @@ const MENU = [
   ["peta", "Peta Level", "Pilih ruangan yang sudah terbuka."], ["catatan", "Catatan", "Panduan bermain."],
 ];
 
+const primary = ["beranda", "peta", "koleksi", "biodata"];
+
+function Sidebar({ page, buka, logout }) {
+  const [more, setMore] = useState(!primary.includes(page));
+  const toggle = useRef(null);
+  const link = (id) => (
+    <button key={id} className="navigasi-siswa" aria-current={page === id ? "page" : undefined}
+      onClick={() => {
+        setMore(!primary.includes(id) && !matchMedia("(max-width:740px)").matches);
+        buka(id);
+      }}>
+      <Ikon nama={id}/>{id === "biodata" ? "Profil" : id === "peta" ? "Peta" : MENU.find(([k]) => k === id)[1]}
+    </button>
+  );
+  return (
+    <nav className="sisi" aria-label="Menu utama" onKeyDown={e => {
+      if (e.key === "Escape" && more) { setMore(false); toggle.current.focus(); }
+    }}>
+      <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
+      {primary.map(link)}
+      <button className="navigasi-siswa" ref={toggle} aria-expanded={more} aria-controls="submenu"
+        data-active={!primary.includes(page)} onClick={() => setMore(!more)}>
+        <Ikon nama="lainnya"/>Lainnya
+      </button>
+      <div id="submenu" hidden={!more}>
+        {["ringkasan", "misi", "skor", "catatan"].map(link)}
+        <button onClick={logout}><Ikon nama="keluar"/>Keluar</button>
+      </div>
+      <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
+    </nav>
+  );
+}
+
 export default function Siswa({ user, setUser, keluar }) {
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
@@ -91,16 +124,7 @@ export default function Siswa({ user, setUser, keluar }) {
 
   return (
     <div className="dasbor beranda-piksel">
-      <nav className="sisi" aria-label="Menu utama">
-        <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
-        {MENU.map(([k, label]) => (
-          <button key={k} className="navigasi-siswa" aria-current={page === k ? "page" : undefined} onClick={() => buka(k)}>
-            <Ikon nama={k} /><span>{label}</span>
-          </button>
-        ))}
-        <button onClick={() => setKonfirmasiKeluar(true)}><Ikon nama="keluar" /><span>Keluar</span></button>
-        <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
-      </nav>
+      <Sidebar page={page} buka={buka} logout={() => setKonfirmasiKeluar(true)} />
       <main className="isi">
         <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
           {PAGE_ART[page] && <img className="chapter-art" src={`/img/i_${PAGE_ART[page]}.png`} alt="" />}
@@ -356,19 +380,22 @@ function LatihanSemangka() {
   );
 }
 
+const pixels = {
+  beranda: "M5 0h2v1h1v1h1v1h1v1h1v1h1v2h-2v4H7V7H5v4H2V7H0V5h1V4h1V3h1V2h1V1h1z",
+  peta: "M0 2h2V1h2v9H2v1H0zM5 1h2v1h1v9H6v-1H5zM9 2h1V1h2v9h-1v1H9z",
+  koleksi: "M1 2h10v1h1v2H0V3h1zM0 6h5v2h2V6h5v5H0z",
+  biodata: "M4 0h4v1h1v4H8v1H4V5H3V1h1zM3 7h6v1h2v3H1V8h2z",
+  lainnya: "M0 5h3v3H0zM5 5h2v3H5zM9 5h3v3H9z",
+  ringkasan: "M0 6h3v5H0zM4 3h3v8H4zM8 0h3v11H8z",
+  misi: "M1 0h2v1h7v2H9v1h1v2H3v6H1z",
+  skor: "M2 0h8v1h2v4h-2v1H8v1H7v2h2v2H3V9h2V7H4V6H2V5H0V1h2zM1 2v2h1V2zM10 2v2h1V2z",
+  catatan: "M0 1h4v1h1v9H4v-1H0zM7 2h1V1h4v9H8v1H7z",
+  keluar: "M0 0h6v2H2v8h4v2H0zM4 5h4V3h1v1h1v1h1v2h-1v1H9v1H8V7H4z",
+};
 function Ikon({ nama }) {
-  const bentuk = {
-    beranda: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
-    biodata: <><circle cx="12" cy="8" r="3" /><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" /></>,
-    ringkasan: <><path d="M4 19V5m0 14h17" /><path d="m7 15 4-4 3 2 5-6" /></>,
-    misi: <><path d="M6 4h12v17l-6-4-6 4z" /><path d="m9 10 2 2 4-4" /></>,
-    koleksi: <><path d="M4 5h16v15H4z" /><path d="M8 5V3h8v2M8 9h8m-8 4h8" /></>,
-    skor: <><path d="M8 4h8v4a4 4 0 0 1-8 0zM12 12v5m-4 3h8" /><path d="M8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4" /></>,
-    peta: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></>,
-    catatan: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7m-7 4h7" /></>,
-    keluar: <><path d="M10 4H5v16h5m4-4 4-4-4-4m4 4H9" /></>,
-  }[nama];
-  return <svg className="ikon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{bentuk}</svg>;
+  return <svg className="ikon-menu" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
+    <path fill="currentColor" fillRule="evenodd" d={pixels[nama]}/>
+  </svg>;
 }
 
 function Biodata({ user, setUser }) {
