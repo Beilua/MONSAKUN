@@ -145,6 +145,10 @@ try {
   assert.equal((await choosePet("owl", 0)).status, 400);
   assert.equal((await choosePet("cat", 0)).companion.id, "cat");
   assert.equal((await choosePet("chicken", 1)).status, 409);
+  const freshBoard = await call("/leaderboard");
+  assert.deepEqual(freshBoard.me, { peringkat: 1, selesai: 0, skor: 0, rata: 0 });
+  assert.deepEqual(freshBoard.ranking.map(({ peringkat, rata, saya }) => ({ peringkat, rata, saya })),
+    [{ peringkat: 1, rata: 0, saya: true }]);
   const lv1 = (await call("/levels/1/questions")).questions;
   assert.ok(!["solutions", "jawaban", "terima"].some((k) => k in lv1[0]), "kunci bocor");
 
@@ -176,8 +180,9 @@ try {
     total += r.poin;
     if (n === 18) {
       const board = await call("/leaderboard");
-      assert.deepEqual(board.ranking, []);
-      assert.equal(board.me.peringkat, null);
+      assert.equal(board.ranking[0].saya, true);
+      assert.equal(board.me.peringkat, 1);
+      assert.equal(board.me.selesai, 19);
     }
   }
   assert.equal((await call(`/questions/${bank[0].id}/answer`, "POST", { isian: "1/4" })).poin, 0);
@@ -360,7 +365,11 @@ try {
       assert.equal((await signup.json()).user.kelas, "4B");
       const studentCookie = signup.headers.get("set-cookie").split(";")[0];
       const board = await (await api("/leaderboard", "GET", undefined, studentCookie)).json();
-      assert.deepEqual(board.ranking, []);
+      assert.equal(board.ranking.length, ${fixture.users.filter((u) => u.role === "siswa").length + 1});
+      const own = board.ranking.find((entry) => entry.saya);
+      assert.equal(own.nama, "Pendaftar B");
+      assert.equal(own.rata, 0);
+      assert.equal(board.me.peringkat, own.peringkat);
       assert.equal(board.me.selesai, 0);
       assert.equal((await api("/questions/L1-1/start", "POST", {}, studentCookie)).status, 404);
     } finally {

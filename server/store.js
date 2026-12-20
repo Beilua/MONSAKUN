@@ -107,7 +107,7 @@ function cloudStore(url, key) {
     studentStats: (kelas, options) => rpc("student_stats", {
       class_name: kelas, query_text: options.search ?? "", page_offset: options.offset,
       page_size: options.limit, self_id: options.studentId ?? null, public_board: options.publicBoard ?? false,
-      minimum_solved: MIN_SOAL_RANKING,
+      minimum_solved: options.publicBoard ? 0 : MIN_SOAL_RANKING,
     }),
     questionStats: (kelas, level, offset, limit) => rpc("question_stats", {
       class_name: kelas, level_filter: level ?? null, page_offset: offset, page_size: limit,
@@ -331,7 +331,7 @@ function fileStore(path) {
     },
     async studentStats(kelas, { search = "", offset, limit, publicBoard, studentId }) {
       const db = await current();
-      const students = db.users.filter((u) => u.role === "siswa" && u.kelas === kelas);
+      const students = db.users.filter((u) => u.role === "siswa" && (publicBoard || u.kelas === kelas));
       const totals = new Map(students.map((u) => [u.id, { selesai: 0, skor: 0, salah: 0 }]));
       for (const p of db.progress) {
         const total = totals.get(p.student_id);
@@ -341,15 +341,15 @@ function fileStore(path) {
           total.salah += p.wrong;
         }
       }
-      const ranked = students.map(({ id, nama, username, karakter }) => {
+      const ranked = students.map(({ id, nama, username, karakter, kelas }) => {
         const { selesai, skor, salah } = totals.get(id);
         return { id, nama, username, karakter, kelas, selesai, skor, salah,
-          rata: selesai ? Math.round((skor / selesai) * 10) / 10 : 0, layak: selesai >= MIN_SOAL_RANKING };
+          rata: selesai ? Math.round((skor / selesai) * 10) / 10 : 0, layak: Boolean(publicBoard) || selesai >= MIN_SOAL_RANKING };
       }).sort((a, b) => b.layak - a.layak || (a.layak ? b.rata - a.rata : 0) || b.selesai - a.selesai
         || b.rata - a.rata || a.salah - b.salah || a.nama.localeCompare(b.nama) || a.id.localeCompare(b.id))
         .map((r, i) => ({ ...r, peringkat: r.layak ? i + 1 : null }));
-      const filtered = ranked.filter((r) => publicBoard ? r.layak
-        : `${r.nama} ${r.username} ${r.kelas}`.toLowerCase().includes(search));
+      const filtered = ranked.filter((r) => publicBoard
+        || `${r.nama} ${r.username} ${r.kelas}`.toLowerCase().includes(search));
       return {
         rows: filtered.slice(offset, offset + limit), more: filtered.length > offset + limit,
         me: ranked.find((r) => r.id === studentId) ?? null,

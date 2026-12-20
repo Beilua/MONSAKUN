@@ -249,7 +249,7 @@ export default function Siswa({ user, setUser, keluar }) {
 
           {page === "misi" && (
             <section className="kartu">
-              {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal agar masuk ranking", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
+              {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
                 ["Kumpulkan 12 bintang", bintang, 12], ["Selesaikan semua soal", soalSelesai, totalSoal || 1]].map(([nama, v, max]) => (
                 <div key={nama}>
                   <div className="baris"><b>{nama}</b><span>{Math.min(v, max)} / {max}</span></div>
@@ -291,7 +291,7 @@ export default function Siswa({ user, setUser, keluar }) {
               <p><b>Bonus waktu.</b> +{BONUS_WAKTU} jika benar pada percobaan pertama dalam waktu kurang dari {BATAS_DETIK} detik.</p>
               <p><b>Streak.</b> Setelah 3 soal beruntun benar pada percobaan pertama, soal berikutnya dikali 1,2.</p>
               <p><b>Bobot level.</b> Level 1-2 dikali 1, Level 3-4 dikali 1,5, Level 5 dikali 2.</p>
-              <p><b>Ranking.</b> Nilai rata-rata = total poin dibagi soal selesai. Minimal 20 soal untuk masuk ranking.</p>
+              <p><b>Ranking.</b> Nilai rata-rata = total poin dibagi soal selesai. Semua siswa terdaftar masuk ranking. Jika belum menyelesaikan soal, nilai rata-rata adalah 0.</p>
             </section>
           )}
         </div>
@@ -481,8 +481,6 @@ export function Pagination({ page, more, change }) {
 }
 
 export function Podium({ ranking, firstPage = true }) {
-  const juara = ranking.filter((r) => r.layak);
-  const belum = ranking.filter((r) => !r.layak);
   const baris = (r, ket) => (
     <div key={r.id ?? r.peringkat} className={r.saya ? "peringkat saya" : "peringkat"}>
       <span>{r.peringkat ?? "-"}</span><img src={gambarKarakter(r.karakter)} alt="" /><b>{r.nama}</b><span>{ket}</span>
@@ -491,21 +489,19 @@ export function Podium({ ranking, firstPage = true }) {
   return (
     <section className="juara">
       <h2>Aula Juara</h2>
-      {!juara.length && firstPage && <p>Belum ada yang menyelesaikan 20 soal. Jadilah yang pertama!</p>}
-      {juara.length > 0 && firstPage && (
+      {!ranking.length && firstPage && <p>Belum ada siswa terdaftar.</p>}
+      {ranking.length > 0 && firstPage && (
         <div className="podium">
-          {[1, 0, 2].map((i) => juara[i] ? (
-            <div key={juara[i].id ?? juara[i].peringkat}>
-              <img src={gambarKarakter(juara[i].karakter)} alt="" />
-              <b>{juara[i].nama}</b><span>rata-rata {juara[i].rata}</span>
+          {[1, 0, 2].map((i) => ranking[i] ? (
+            <div key={ranking[i].id ?? ranking[i].peringkat}>
+              <img src={gambarKarakter(ranking[i].karakter)} alt="" />
+              <b>{ranking[i].nama}</b><span>rata-rata {ranking[i].rata}</span>
               <div className={`balok j${i + 1}`}>{i + 1}</div>
             </div>
           ) : <div key={i} />)}
         </div>
       )}
-      {juara.slice(firstPage ? 3 : 0).map((r) => baris(r, `rata-rata ${r.rata}`))}
-      {belum.length > 0 && <p>Belum masuk ranking (kurang dari 20 soal)</p>}
-      {belum.map((r) => baris(r, `${r.selesai}/20 soal`))}
+      {ranking.slice(firstPage ? 3 : 0).map((r) => baris(r, `rata-rata ${r.rata}`))}
     </section>
   );
 }

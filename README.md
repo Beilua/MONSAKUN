@@ -60,7 +60,7 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - +10 bila benar pada percobaan pertama di bawah 45 detik (waktu dicatat server sejak bertemu goblin).
 - x1,2 bila 3 soal sebelumnya beruntun benar pada percobaan pertama.
 - Bobot level: 1-2 x1, 3-4 x1,5, 5 x2.
-- Ranking: rata-rata poin per soal, minimal 20 soal. Seri: soal selesai terbanyak, lalu salah tersedikit.
+- Ranking: rata-rata poin per soal untuk semua siswa terdaftar (0 jika belum menyelesaikan soal). Seri: soal selesai terbanyak, lalu salah tersedikit.
 - Angka aturan ada di `server/nilai.js`.
 
 ## Daftar API
@@ -78,7 +78,7 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 | GET, POST | /api/admin/questions | guru |
 | PUT, DELETE | /api/admin/questions/:id | guru |
 
-`GET /api/leaderboard` menampilkan peserta yang memenuhi syarat dari kelas pemanggil. Statistik pribadi ada di `me`. Papan skor dan daftar admin menerima `?page=1` dengan 50 baris per halaman dan penanda `more`. Daftar soal guru juga menerima `?level=`.
+`GET /api/leaderboard` menampilkan semua siswa terdaftar dari semua kelas. Statistik pribadi ada di `me`. Papan skor dan daftar admin menerima `?page=1` dengan 50 baris per halaman dan penanda `more`. Daftar soal guru juga menerima `?level=`.
 
 ## Struktur
 - client/ : React (Login, Siswa, Game, Guru)

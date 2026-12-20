@@ -372,9 +372,9 @@ as $$
     select u.id, u.nama, u.username, u.kelas, u.karakter, count(p.solved_at) as selesai,
       coalesce(sum(p.score), 0) as skor, coalesce(sum(p.wrong), 0) as salah
     from public.users u left join public.progress p on p.student_id = u.id
-    where u.role = 'siswa' and u.kelas = class_name group by u.id
+    where u.role = 'siswa' and (public_board or u.kelas = class_name) group by u.id
   ), eligible as (
-    select *, coalesce(round(skor::numeric / nullif(selesai, 0), 1), 0) as rata, selesai >= minimum_solved as layak
+    select *, coalesce(round(skor::numeric / nullif(selesai, 0), 1), 0) as rata, (public_board or selesai >= minimum_solved) as layak
     from totals
   ), ranked as materialized (
     select *, row_number() over (order by layak desc, case when layak then rata else 0 end desc,
@@ -382,7 +382,7 @@ as $$
     from eligible
   ), page as materialized (
     select *, case when layak then position end as peringkat from ranked
-      where (public_board and layak) or (not public_board and strpos(lower(nama || ' ' || username || ' ' || kelas), query_text) > 0)
+      where public_board or strpos(lower(nama || ' ' || username || ' ' || kelas), query_text) > 0
       order by position offset page_offset limit page_size + 1
   )
   select jsonb_build_object(
