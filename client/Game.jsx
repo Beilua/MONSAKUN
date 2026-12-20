@@ -106,7 +106,6 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
   const room = castleRoomBounds(level);
-  const count = soal.filter(item => item.selesai).length;
   const hint = status?.tersusun ? "Baca kalimatnya lagi. Apa yang harus diisi?" :
     "Cari bagian awal cerita. Cocokkan angkanya dengan misi.";
 
@@ -197,8 +196,8 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         <b>Tahap {tahap} / {totalTahap} · Soal {giliran} dari {soalTahap}</b>
       </header>
       <div className="journey-progress">
-        <progress value={count} max={soal.length} aria-label="Soal selesai"/>
-        <b>{count}/{soal.length} soal</b>
+        <progress value={no + 1} max={soal.length} aria-label="Posisi soal dalam level"/>
+        <b>Soal {no + 1}/{soal.length}</b>
       </div>
       <div className="panggung" data-room={level}>
         <img className="latar castle-room" src={castleArt} alt=""
