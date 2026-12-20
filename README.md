@@ -90,3 +90,5 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - Setelah deployment, buka URL HTTPS layanan, periksa /readyz, lalu coba daftar, keluar, dan masuk kembali dengan akun uji siswa. Bagikan URL layanan dan kode kelas kepada siswa.
 - Minta guru memeriksa bank soal sebelum uji coba.
 - Pastikan gambar latar dan karakter boleh dipakai sebelum dipublikasikan.
+
+Efek suara piksel oleh JDSherbert dari [Pixel Game Essentials SFX Pack](https://jdsherbert.itch.io/pixel-game-essentials-sfx-pack).

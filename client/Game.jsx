@@ -1,3 +1,4 @@
+import { playCue } from "./sounds.js";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
@@ -18,10 +19,6 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const [seret, setSeret] = useState(null);
   const awal = useRef(null);
   const baruDigeser = useRef(false);
-  const bunyiBenar = useRef(null);
-  const bunyiPecahanBenar = useRef(null);
-  const bunyiSalah = useRef(null);
-  const bunyiGeser = useRef(null);
   const progresSebelumnya = useRef(null);
 
   const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
@@ -49,9 +46,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     const sekarang = { level, tahap, adaSoal: Boolean(soal) };
     const dulu = progresSebelumnya.current;
     if (dulu?.adaSoal && sekarang.adaSoal && dulu.level === level && dulu.tahap !== tahap) {
-      if (!bunyiGeser.current) bunyiGeser.current = new Audio("/audio/u_6e5q34wi4n-whoosh-313320.wav");
-      bunyiGeser.current.currentTime = 0;
-      bunyiGeser.current.play().catch(() => {});
+      playCue("stage");
     }
     progresSebelumnya.current = sekarang;
   }, [level, tahap, status?.selesai, babakGoblin, no, soal]);
@@ -91,6 +86,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   // Pindahkan kartu ke slot tujuan (null = kembali ke tumpukan). Antar-slot saling bertukar.
   function pindah(kartu, ke) {
+    if ((isiSlot.indexOf(kartu) < 0 ? null : isiSlot.indexOf(kartu)) !== ke) playCue("card");
     if (ke !== null && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
       document.querySelector(`[data-slot="${ke}"]`)?.animate(
         [{ transform:"scale(.98)" }, { transform:"scale(1)" }], 180);
@@ -148,18 +144,9 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     try {
       const r = await api(`/questions/${q.id}/answer`, "POST", status.tersusun ? { isian } : { susunan: isiSlot });
       setHasil(r);
-      if (r.benar) {
-        const audio = status.tersusun ? bunyiPecahanBenar : bunyiBenar;
-        if (!audio.current) audio.current = new Audio(status.tersusun
-          ? "/audio/puyopuyomegafan1234-winner-game-sound-404167.wav"
-          : "/audio/mpircek-c-371145.wav");
-        audio.current.currentTime = 0;
-        audio.current.play().catch(() => {});
-      } else {
-        if (!bunyiSalah.current) bunyiSalah.current = new Audio("/audio/universfield-wrong-answer-126515.wav");
-        bunyiSalah.current.currentTime = 0;
-        bunyiSalah.current.play().catch(() => {});
-      }
+      if (!r.benar) playCue("retry");
+      else if (!status.tersusun) playCue("arranged");
+      else playCue(belum < 0 ? "complete" : "correct");
       setStatus((s) => ({ ...s, tersusun: r.tersusun, selesai: r.selesai, salah: r.salah, hasil: r.hasil }));
       if (r.selesai) setSoal((s) => s.map((x) => (x.id === q.id ? { ...x, selesai: true } : x)));
     } catch (err) { setError(err.message); }
@@ -221,7 +208,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                 ))}
               </div>
               <div className="baris">
-                <button className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
+                <button data-answer className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
                 <button onClick={() => setSusunan([])}>Ulangi susunan</button>
               </div>
               {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
@@ -232,7 +219,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               <label className="field">Isi bagian yang kosong (__)
                 <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
               </label>
-              <button className="utama" disabled={sibuk}>Periksa jawaban</button>
+              <button data-answer className="utama" disabled={sibuk}>Periksa jawaban</button>
             </form>
           )}
           {error && <p role="alert" className="error">{error}</p>}

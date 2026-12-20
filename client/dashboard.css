@@ -2,7 +2,6 @@
 .beranda-piksel .sisi { background: #291b13; border-right: 4px solid #1d140f; padding: 22px 14px; gap: 5px; }
 .beranda-piksel .papan { color: #fff1c9; background: transparent; border: 0; border-bottom: 2px solid #795738; border-radius: 0; padding-bottom: 20px; }
 .beranda-piksel .sisi button { border-radius: 2px; color: #fbf1d9; }
-.beranda-piksel .sisi button[aria-current=page] { background: #ffdeb0; color: #2a1608; }
 .beranda-piksel .tips { margin-top: auto; background: #3a2418; border-color: #a8743f; border-radius: 0; color: #fff3d8; }
 .beranda-piksel .isi { width: min(100%,1120px); margin: 0 auto; padding: clamp(16px,3vw,48px); }
 .beranda-piksel .banner { min-height: 0; align-items: center; padding: 0 0 20px; background: transparent; border-bottom: 2px solid #d2c8ac; }
@@ -92,7 +91,7 @@
 .beranda-piksel .chapter-banner .kotak,.beranda-piksel .chapter-banner h1 { color: #fff0cd; }
 .chapter-banner .info { margin-left: auto; }
 .beranda-piksel .contoh-kartu,.beranda-piksel .contoh-pecahan { background: #79563b; }
-.game .utama,.login-page button.masuk { background: transparent; border: 10px solid transparent; border-image: url('/img/dashboard/kenney/button.png') 5 fill / 10px; border-radius: 0; color: #432b19; image-rendering: pixelated; }
+.login-page button.masuk { background: transparent; border: 10px solid transparent; border-image: url('/img/dashboard/kenney/button.png') 5 fill / 10px; border-radius: 0; color: #432b19; image-rendering: pixelated; }
 body:has(.game) { background: #f7f2e4; }
 .game { color: #392817; }
 .game h1 { color: #59381f; }

@@ -6,8 +6,7 @@
 :is(.game,.beranda-piksel) h2 { font-size:22px }
 :is(.beranda-piksel,.game) button { min-height:48px; min-width:48px }
 :is(.beranda-piksel,.game) :focus-visible { outline:3px solid #216282; outline-offset:2px; box-shadow:0 0 0 4px white }
-.beranda-piksel .sisi button { font-size:15px; font-weight:750; border-radius:6px }
-.beranda-piksel .sisi button[data-active=true] { background:#623e25; color:#ffe4a9 }
+.beranda-piksel .sisi button { font-size:15px; font-weight:750; }
 .beranda-piksel .ikon-menu { width:18px; height:18px; flex:0 0 18px }
 #submenu { padding-left:10px; border-left:2px solid #996330 }
 #submenu button { width:100%; padding:6px 10px }
@@ -177,14 +176,86 @@
   border-radius:0; box-shadow:none;
 }
 .home-grid .home-pets { background:#fff0d1 }
-.home-grid :is(.home-links button,.pixel-button,.pet-choices button) {
-  border:9px solid transparent;
-  border-image:url(/img/dashboard/cream-frame.png) 17% / 13px / 3px stretch;
-  border-radius:0; box-shadow:none; background-clip:padding-box;
-}
-.home-grid .pixel-button { padding:4px 14px; background-color:#ffdc80 }
+.home-grid .pixel-button { padding:4px 14px }
 .home-grid .pet-choices button { padding:4px 0 }
-.home-grid .pet-choices [aria-pressed=true] { background-color:#ffdb77 }
-.home-grid .home-links button { background-color:#ffe9bc }
-.home-grid .home-links button:hover,.home-grid .pixel-button:hover { background-color:#fff3cd }
 .home-grid .home-links .library-icon { width:36px }
+
+/* Hard-edged highlights and a solid lower face keep the buttons pixel-art. */
+:is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)),
+.castle .floor .plaque {
+  --button-face:#fff0c6;
+  --button-light:#fffbea;
+  --button-edge:#754523;
+  --button-depth:#bc844b;
+  --button-bottom:6px;
+  background:var(--button-face);
+  color:#432610;
+  border:2px solid var(--button-edge);
+  border-bottom-width:var(--button-bottom);
+  border-image:none;
+  border-radius:0;
+  box-shadow:inset 0 2px var(--button-light), inset -2px 0 var(--button-depth),
+    inset 0 -2px var(--button-depth), 0 2px var(--button-edge);
+}
+
+:is(.beranda-piksel,.game) button:is(.utama,.pixel-button,[aria-pressed=true],[aria-current=page]),
+.castle .floor[aria-current=step] .plaque {
+  --button-face:#ffd465;
+  --button-light:#fff4ba;
+  --button-edge:#764115;
+  --button-depth:#c08126;
+}
+
+.beranda-piksel .sisi button:not(:where([aria-current=page],[data-active=true])) {
+  --button-face:#70472d;
+  --button-light:#94643d;
+  --button-edge:#21130c;
+  --button-depth:#4e2c1b;
+  color:#fff1d5;
+}
+
+.beranda-piksel .sisi button[data-active=true] {
+  --button-face:#ffd465;
+  --button-light:#fff4ba;
+  --button-depth:#c08126;
+  color:#432610;
+}
+
+:is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)):focus-visible {
+  outline:3px solid #17658d;
+  outline-offset:2px;
+}
+.beranda-piksel .sisi button:focus-visible {
+  outline:3px solid #ffe28e;
+  outline-offset:-5px;
+}
+
+@media (hover:hover) {
+  :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)):enabled:hover,
+  .castle .floor:hover .plaque {
+    background:color-mix(in srgb,var(--button-face),white 17%);
+    transform:none;
+  }
+}
+
+/* Shift the face down while keeping the hit area and surrounding layout fixed. */
+:is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)):enabled:active,
+.castle .floor:active .plaque {
+  border-top-width:5px;
+  border-bottom-width:3px;
+  transform:none;
+  box-shadow:inset 0 1px var(--button-depth), 0 1px var(--button-edge);
+}
+
+:is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)):disabled {
+  --button-face:#efe4d2;
+  --button-light:#f9f2e6;
+  --button-edge:#948675;
+  --button-depth:#c5b7a5;
+  color:#665a4b;
+  opacity:1;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)) { transition:none }
+}
