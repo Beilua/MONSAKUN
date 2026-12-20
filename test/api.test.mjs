@@ -152,7 +152,9 @@ try {
   const lv1 = (await call("/levels/1/questions")).questions;
   assert.ok(!["solutions", "jawaban", "terima"].some((k) => k in lv1[0]), "kunci bocor");
 
-  assert.equal((await call("/surveys")).early.id, "early");
+  const surveysAtStart = await call("/surveys");
+  assert.equal(surveysAtStart.early.id, "early");
+  assert.deepEqual(surveysAtStart.upcoming, ["5", "10", "15", "20", "25", "30", "35", "40", "45", "final"]);
   assert.equal((await call("/surveys/5", "POST", { answer: 1 })).status, 409);
   assert.equal((await call("/surveys/early", "POST", { answer: 1 })).earlyAnswered, true);
   assert.equal((await call("/admin/surveys")).status, 403);
@@ -199,6 +201,7 @@ try {
       const retries = await Promise.all([1, 1].map((answer) =>
         call(`/surveys/${checkpoint}`, "POST", { answer })));
       assert.ok(retries.every((result) => result.status === 200 && result.required === null));
+      assert.deepEqual(retries[0].upcoming, surveysAtStart.upcoming.slice((n + 1) / 5));
     } else {
       assert.equal(r.survey, null);
     }

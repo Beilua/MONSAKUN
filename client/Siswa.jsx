@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import Companion from "./Companion.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
-import StudentSurvey from "./StudentSurvey.jsx";
+import { StudentSurveyPage } from "./StudentSurvey.jsx";
 import { Wardrobe } from "./StudentRewards.jsx";
 import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
@@ -280,12 +280,8 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             <Castle levels={levels} pet={companion} start={startLevel} touring={tour !== null} />
           )}
 
-          {page === "survei" && ((survey?.required || survey?.early) ?
-            <StudentSurvey key={(survey.required ?? survey.early).id} survey={survey.required ?? survey.early}
-              companion={companion} onSubmit={(next) => { ++refresh.current; setSurvey(next); }} /> :
-            <section className="kartu survey-card" role="status">
-              {!survey ? error || "Memuat survei…" : survey.earlyAnswered ? "Terima kasih sudah berbagi pengalamanmu!" : "Belum ada survei yang perlu diisi."}
-            </section>)}
+          {page === "survei" && <StudentSurveyPage status={survey} error={error} companion={companion}
+            onSubmit={(next) => { ++refresh.current; setSurvey(next); }} />}
           {page === "catatan" && <Tutorial karakter={user.karakter} />}
           {page === "catatan" && (
             <section className="kartu">

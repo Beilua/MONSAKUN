@@ -79,7 +79,7 @@ try {
     await click("Lainnya");
     await check("menu");
     await click("Survei");
-    const earlySurvey = el(".survey-card");
+    const earlySurvey = el(".survey-form");
     await earlySurvey.getByText("Apa yang paling bikin kamu sulit lanjut?").waitFor();
     assert.equal(await earlySurvey.locator("legend").count(),1);
     await earlySurvey.locator("label").first().click();
@@ -87,7 +87,11 @@ try {
       await earlySurvey.screenshot({path:join(process.env.SHOTS,"390-survei-opsional.png")});
     }
     await click("Kirim jawaban");
-    await earlySurvey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+    await earlySurvey.waitFor({state:"hidden"});
+    await el(".survey-list").getByText("5 soal selesai",{exact:true}).waitFor();
+    if (process.env.SHOTS && width === 390) {
+      await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-tersisa.png")});
+    }
     for (const q of bank.slice(0,9)) {
       const path = "questions/"+q.id;
       await post(path+"/start");
@@ -153,7 +157,7 @@ try {
       await check("success");
     }
     await check("result");
-    const survey = el(".survey-card");
+    const survey = el(".survey-form");
     await survey.waitFor();
     assert.equal(await survey.locator("legend").count(), 1);
     assert.equal(await page.getByRole("button",{name:"Lanjut ke Level 2"}).count(),0);
@@ -179,7 +183,9 @@ try {
       await survey.getByText("10 soal selesai! Jawab satu pertanyaan untuk lanjut.").waitFor();
       await survey.locator("label").nth(3).click();
       await click("Kirim jawaban");
-      await survey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+      await survey.waitFor({state:"hidden"});
+      assert.equal(await el(".survey-list").getByText("10 soal selesai",{exact:true}).count(),0);
+      await el(".survey-list").getByText("15 soal selesai",{exact:true}).waitFor();
       await click("Peta");
     } else {
       await click("Kembali ke peta");

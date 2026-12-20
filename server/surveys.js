@@ -45,9 +45,21 @@ export function surveyStatus(state) {
   if (complete && solved > surveyBase && !finalAnswered && (!newest || !Object.hasOwn(surveyAnswers, newest))) {
     pending.push("final");
   }
+  const required = pending.length ? surveyQuestion(pending[0]) : null;
+  const early = solved < 5 && !Object.hasOwn(surveyAnswers, "early") ? surveyQuestion("early") : null;
+  const hasFinalLevel = levels.some((level) => level.level === 5);
+  const projectedSolved = levels.reduce((total, level) => total + level.total - level.done, solved);
+  const upcoming = pending.slice(1);
+  for (let milestone = (Math.floor(Math.max(solved, surveyBase) / 5) + 1) * 5;
+    milestone <= projectedSolved; milestone += 5) {
+    const id = String(milestone);
+    if (hasFinalLevel && !finalAnswered && milestone === projectedSolved) continue;
+    if (id !== covered && !Object.hasOwn(surveyAnswers, id)) upcoming.push(id);
+  }
+  if (hasFinalLevel && !complete && !finalAnswered) upcoming.push("final");
+
   return {
-    required: pending.length ? surveyQuestion(pending[0]) : null,
-    early: solved < 5 && !Object.hasOwn(surveyAnswers, "early") ? surveyQuestion("early") : null,
+    required, early, upcoming,
     earlyAnswered: Object.hasOwn(surveyAnswers, "early"),
   };
 }

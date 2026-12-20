@@ -31,7 +31,7 @@ export default function StudentSurvey({ survey, companion, onSubmit }) {
   }
 
   return (
-    <section className="kartu survey-card" aria-labelledby={title}>
+    <section className="kartu survey-card survey-form" aria-labelledby={title}>
       <header>
         {companion ? <Sprite pet={companion} happy /> : <img src="/img/i_books.png" alt="" />}
         <div>
@@ -58,5 +58,33 @@ export default function StudentSurvey({ survey, companion, onSubmit }) {
         {error && <p role="alert">{error}</p>}
       </form>
     </section>
+  );
+}
+
+export function StudentSurveyPage({ status, error, companion, onSubmit }) {
+  if (!status) {
+    return <p role="status">{error || "Memuat survei…"}</p>;
+  }
+  const available = status.required ?? status.early;
+  return (
+    <>
+      {available && <StudentSurvey key={available.id} survey={available} companion={companion} onSubmit={onSubmit} />}
+      {status.upcoming.length > 0 && (
+        <section className="kartu survey-card survey-list" aria-labelledby="survey-list-title">
+          <h2 id="survey-list-title">Survei berikutnya</h2>
+          <ul>
+            {status.upcoming.map((id) => (
+              <li key={id}>
+                <strong>{id === "final" ? "Akhir petualangan" : `${id} soal selesai`}</strong>
+                <span>{id === "final" ? "Tersedia setelah Level 5 tuntas" : `Tersedia setelah menyelesaikan ${id} soal`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!available && !status.upcoming.length && (
+        <p className="kartu survey-card" role="status">Tidak ada survei tersisa.</p>
+      )}
+    </>
   );
 }
