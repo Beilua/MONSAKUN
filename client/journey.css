@@ -42,13 +42,15 @@
   content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
   background:url(/img/castle.png) center 48% / cover no-repeat; opacity:.14; filter:blur(3px); clip-path:inset(0);
 }
+.dasbor.beranda-piksel[data-page=peta] {
+  background:#291b13 url("/img/castle.png") center / cover fixed no-repeat;
+}
 .beranda-piksel[data-page=peta] .isi {
   padding:0; width:100%; display:flex; flex-direction:column; container-type:inline-size;
 }
 .beranda-piksel[data-page=peta] .konten { padding:0; margin:0; flex:1; gap:0 }
 .map-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 @media(min-width:741px) {
-  .dasbor.beranda-piksel[data-page=peta] { background:#291b13 }
   .beranda-piksel[data-page=peta] .sisi { position:sticky; top:0; height:100dvh; overflow-y:auto }
 }
 @media(max-width:740px) {
@@ -260,16 +262,27 @@
   :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)) { transition:none }
 }
 
-.student-tour { margin-bottom:16px }
+.beranda-piksel .student-tour {
+  position:fixed; inset:auto 0 max(12px, env(safe-area-inset-bottom)); margin:0 auto;
+  width:min(calc(100% - 24px),520px); max-height:45dvh; overflow:auto;
+  padding:14px; background:#fff3d9; color:#432b19;
+}
+.student-tour::backdrop { background:transparent }
+.student-tour:not([open]) { display:none }
 .tour-message { display:flex; align-items:center; gap:12px }
 .tour-message h2,.tour-message p { margin:0 }
 .tour-message p { margin-top:4px }
-.beranda-piksel[data-tour="0"] .home-pets,
-.beranda-piksel[data-tour="1"] .map-title,
-.beranda-piksel[data-tour="2"] .home-quest .pixel-button {
-  outline:3px solid #b7681d; outline-offset:3px;
+.tour-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px }
+.tour-actions button { padding-inline:8px }
+.tour-shade {
+  position:fixed; inset:0; z-index:100; pointer-events:none; background:#17120ed1;
 }
-.map-title { width:fit-content }
+.tour-shade[data-spotlight] {
+  inset:auto; background:transparent; border-radius:9px;
+  box-shadow:0 0 0 3px #ffd465, 0 0 0 200vmax #17120ed1;
+}
+.beranda-piksel[data-tour] { padding-bottom:45dvh }
+.beranda-piksel[data-tour] .konten { animation:none }
 
 .mission:has(.puzzle) { display:grid; grid-template-columns:minmax(0,1fr) 200px; align-items:start }
 .puzzle { display:grid; gap:10px; min-width:0 }

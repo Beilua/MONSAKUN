@@ -40,19 +40,32 @@ try {
       await page.evaluate(() => document.fonts.ready);
       assert.deepEqual(errors,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),screen);
-      if(process.env.SHOTS && [390,1280].includes(width)) await page.screenshot({path:join(process.env.SHOTS,width+screen+".png"),fullPage:true});
+      if(process.env.SHOTS && [390,1280].includes(width)) await page.screenshot({path:join(process.env.SHOTS,width+screen+".png"),fullPage:!screen.startsWith("tour")});
     }
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
     await page.goto(url);
+    async function checkSpotlight(selector) {
+      await page.waitForFunction(selector => {
+        const target = document.querySelector(selector)?.getBoundingClientRect();
+        const spot = document.querySelector(".tour-shade[data-spotlight]")?.getBoundingClientRect();
+        const dialog = document.querySelector(".student-tour")?.getBoundingClientRect();
+        return target && spot && dialog && Math.abs(target.top - spot.top - 4) < 1 &&
+          target.top >= 0 && target.bottom <= dialog.top;
+      }, selector);
+    }
     await el(".student-tour").waitFor();
+    await checkSpotlight(".pet-choices");
     await check("tour");
     if (width === 320) await page.keyboard.press("Escape");
     else {
       await page.getByRole("button", {name:"Lanjut", exact:true}).focus();
       await page.keyboard.press("Enter");
       await el('.castle').waitFor();
+      await checkSpotlight(".castle .floor[aria-current=step]");
+      await check("tour-map");
       await click("Lanjut");
+      await checkSpotlight(".home-quest .pixel-button");
       await click("Siap!");
       assert.equal(await el(".home-quest .pixel-button").evaluate(btn => btn === document.activeElement),true);
     }

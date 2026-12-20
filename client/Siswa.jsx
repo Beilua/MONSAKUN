@@ -103,7 +103,7 @@ export default function Siswa({ user, setUser, keluar }) {
       const selector = tourSteps[tour].target;
       requestAnimationFrame(() => {
         const target = document.querySelector(selector);
-        const control = target?.querySelector("button:not(:disabled)") ?? target;
+        const control = target?.matches("button") ? target : target?.querySelector("button:not(:disabled)");
         (control ?? document.querySelector(".navigasi-siswa[aria-current]"))?.focus();
       });
     }
@@ -111,6 +111,7 @@ export default function Siswa({ user, setUser, keluar }) {
 
   function advanceTour() {
     if (tour === tourSteps.length - 1) return closeTour();
+    window.scrollTo(0, 0);
     setTour(tour + 1);
     setPage(tourSteps[tour + 1].page);
   }
