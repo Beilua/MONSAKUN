@@ -136,30 +136,29 @@
   :is(.game,.beranda-piksel),:is(.game,.beranda-piksel) * { animation:none!important; transition:none!important }
 }
 
-/* The library atlas has three columns with slightly different row heights. */
+/* Three rows of library sprites. */
 .library-icon {
   display:inline-block; flex:none; width:44px; aspect-ratio:1;
-  background:url(/img/dashboard/library-icons.png) var(--col,0%) var(--row,0%)/300% auto no-repeat;
+  background:url(/img/dashboard/library-icons.png) var(--col,5%) var(--row,5%)/326% auto no-repeat;
 }
 .library-icon:is(.trophy,.peta,.books) { --col:50% }
-.library-icon:is(.star,.koleksi,.lantern) { --col:100% }
-.library-icon:is(.catatan,.peta,.koleksi) { --row:48.5%; aspect-ratio:418/370 }
-.library-icon:is(.paw,.books,.lantern) { --row:99%; aspect-ratio:418/446 }
+.library-icon:is(.star,.koleksi,.lantern) { --col:95% }
+.library-icon:is(.catatan,.peta,.koleksi) { --row:50% }
+.library-icon:is(.paw,.books,.lantern) { --row:96% }
 [data-page=beranda] .banner .info { margin-left:auto }
-.library-icon.books { width:52px }
+.library-icon.books { width:44px }
 .home-grid .home-label,.home-pets h2 { display:flex; align-items:center; gap:9px }
 .home-grid .home-label { margin-bottom:6px; font-size:16px }
-.library-icon.lantern { width:32px; filter:drop-shadow(0 0 6px #ffad4066) }
-.library-icon.paw { width:31px }
-.home-grid .home-progress { padding:22px; background:#ffefd3; border:2px solid #aa7c4b; box-shadow:0 4px #c5a579 }
+.library-icon.lantern { width:30px }
+.library-icon.paw { width:28px }
+.home-grid .home-progress { padding:18px; background:#fff0d1 }
 .home-progress dl div {
-  align-items:center; text-align:center; padding:14px 2px; border-radius:10px;
-  border:1px solid #dec294; background:#fff9eb; box-shadow:0 3px #ebcea0;
+  align-items:center; text-align:center; padding:14px 2px; background:#fff9eb; border-bottom:3px solid #ebcea0;
 }
 .home-progress dd { display:grid; justify-items:center; gap:6px; font:700 30px/1.15 Library,monospace }
 .home-progress dt { font-weight:750; color:#684025; margin-top:4px }
-.home-progress .library-icon { width:48px }
-.home-grid .home-links button { padding:10px 16px; gap:14px; font-weight:800 }
+.home-progress .library-icon { width:40px }
+.home-grid .home-links button { padding:0 10px; gap:10px; font-weight:800 }
 .home-grid .home-links button:hover { background:#fff0c8; border-color:#b88242 }
 .home-links button span { font-size:20px; color:#925526 }
 @media(max-width:740px) {
@@ -168,5 +167,24 @@
   .home-grid .home-progress { padding:14px 10px }
   .home-progress .library-icon,.home-links .library-icon { width:38px }
   .home-progress dl div { padding:10px 1px }
-  .home-grid .home-links button { padding:7px 14px }
+  .home-grid .home-links button { padding:0 8px }
 }
+
+/* Stretch only the straight sections. The panel and control centers use CSS colors. */
+.home-grid :is(.home-quest,.home-pets,.home-progress) {
+  border:7px solid transparent;
+  border-image:url(/img/dashboard/oak-frame.png) 8% / 11px / 4px stretch;
+  border-radius:0; box-shadow:none;
+}
+.home-grid .home-pets { background:#fff0d1 }
+.home-grid :is(.home-links button,.pixel-button,.pet-choices button) {
+  border:9px solid transparent;
+  border-image:url(/img/dashboard/cream-frame.png) 17% / 13px / 3px stretch;
+  border-radius:0; box-shadow:none; background-clip:padding-box;
+}
+.home-grid .pixel-button { padding:4px 14px; background-color:#ffdc80 }
+.home-grid .pet-choices button { padding:4px 0 }
+.home-grid .pet-choices [aria-pressed=true] { background-color:#ffdb77 }
+.home-grid .home-links button { background-color:#ffe9bc }
+.home-grid .home-links button:hover,.home-grid .pixel-button:hover { background-color:#fff3cd }
+.home-grid .home-links .library-icon { width:36px }
