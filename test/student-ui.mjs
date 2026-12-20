@@ -88,7 +88,14 @@ try {
     }
     await click("Kirim jawaban");
     await earlySurvey.waitFor({state:"hidden"});
-    await el(".survey-list").getByText("5 soal selesai",{exact:true}).waitFor();
+    await click("5 soal selesai");
+    await earlySurvey.getByText("Seberapa seru bermain Monsakun sejauh ini?").waitFor();
+    await earlySurvey.locator("label").last().click();
+    if (process.env.SHOTS && width === 390) {
+      await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-jawab-lebih-awal.png")});
+    }
+    await click("Kirim jawaban");
+    await el(".survey-list").getByText("5 soal selesai",{exact:true}).waitFor({state:"hidden"});
     if (process.env.SHOTS && width === 390) {
       await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-tersisa.png")});
     }
@@ -98,7 +105,7 @@ try {
       await post(path+"/answer",{susunan:q.solutions[0]});
       const result = await post(path+"/answer",{isian:q.terima[0]});
       assert.ok(result.selesai);
-      if (result.survey) await post("surveys/"+result.survey.id,{answer:3});
+      assert.equal(result.survey,null);
     }
     await click("Peta");
     await el(".castle > img").evaluate(img => img.decode());
@@ -180,7 +187,7 @@ try {
       await page.reload();
       await click("Lainnya");
       await click("Survei");
-      await survey.getByText("10 soal selesai! Jawab satu pertanyaan untuk lanjut.").waitFor();
+      await survey.getByText("Survei untuk 10 soal").waitFor();
       await survey.locator("label").nth(3).click();
       await click("Kirim jawaban");
       await survey.waitFor({state:"hidden"});

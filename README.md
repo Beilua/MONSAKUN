@@ -64,7 +64,7 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - x1,2 bila 3 soal sebelumnya beruntun benar pada percobaan pertama.
 - Bobot level: 1-2 x1, 3-4 x1,5, 5 x2.
 - Ranking: rata-rata poin per soal untuk semua siswa terdaftar (0 jika belum menyelesaikan soal). Seri: soal selesai terbanyak, lalu salah tersedikit.
-- Setiap lima soal selesai, siswa menjawab satu pertanyaan **Suara Petualang** sebelum lanjut. Survei akhir menggantikan survei kelipatan lima bila waktunya bertepatan. Siswa yang belum menyelesaikan lima soal bisa mengisi satu pertanyaan opsional di **Lainnya → Survei**. Guru melihat rekap tanpa nama per kelas di **Hasil Survei**.
+- Siswa bisa menjawab semua pertanyaan **Suara Petualang** yang tersisa kapan saja di **Lainnya → Survei**. Setiap lima soal selesai, pertanyaan untuk pencapaian itu muncul sebelum lanjut jika belum dijawab. Survei akhir menggantikan survei kelipatan lima bila waktunya bertepatan. Siswa yang belum menyelesaikan lima soal bisa mengisi satu pertanyaan opsional di **Lainnya → Survei**. Guru melihat rekap tanpa nama per kelas di **Hasil Survei**.
 - Siswa lama mulai menerima survei pada kelipatan lima berikutnya. Jalankan ulang `supabase.sql` sebelum memperbarui server cloud.
 - Angka aturan ada di `server/nilai.js`.
 

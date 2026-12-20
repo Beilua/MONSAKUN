@@ -53,4 +53,9 @@
   padding: .65rem 0;
   border-top: 1px solid #dcc5db;
 }
-.survey-list li span { font-size: .9rem; }
+.survey-list li > button { text-align: left; }
+.survey-list .survey-form {
+  width: 100%;
+  margin: .35rem 0 .25rem;
+  box-shadow: none;
+}

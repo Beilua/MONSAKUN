@@ -5,7 +5,7 @@ import "./survey.css";
 
 const faces = ["😞", "🙁", "😐", "🙂", "😄"];
 
-export default function StudentSurvey({ survey, companion, onSubmit }) {
+export default function StudentSurvey({ survey, companion, onSubmit, fromGameplay = true }) {
   const [answer, setAnswer] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +37,8 @@ export default function StudentSurvey({ survey, companion, onSubmit }) {
         <div>
           <h2 id={title} tabIndex={-1} ref={heading}>Suara Petualang</h2>
           <p>{optional ? "Ceritakan kendalamu kalau kamu mau." :
-            survey.id === "final" ? "Satu pertanyaan sebelum menutup petualanganmu." :
+            !fromGameplay ? (survey.id === "final" ? "Akhir petualangan" : `Survei untuk ${survey.id} soal`) :
+              survey.id === "final" ? "Satu pertanyaan sebelum menutup petualanganmu." :
               `${survey.id} soal selesai! Jawab satu pertanyaan untuk lanjut.`}</p>
         </div>
       </header>
@@ -62,29 +63,34 @@ export default function StudentSurvey({ survey, companion, onSubmit }) {
 }
 
 export function StudentSurveyPage({ status, error, companion, onSubmit }) {
+  const [selected, setSelected] = useState(null);
   if (!status) {
     return <p role="status">{error || "Memuat survei…"}</p>;
   }
-  const available = status.required ?? status.early;
+  const open = status.remaining.find((survey) => survey.id === selected) ?? status.required ?? status.early;
+  if (!status.remaining.length) {
+    return <p className="kartu survey-card" role="status">Tidak ada survei tersisa.</p>;
+  }
   return (
     <>
-      {available && <StudentSurvey key={available.id} survey={available} companion={companion} onSubmit={onSubmit} />}
-      {status.upcoming.length > 0 && (
-        <section className="kartu survey-card survey-list" aria-labelledby="survey-list-title">
-          <h2 id="survey-list-title">Survei berikutnya</h2>
-          <ul>
-            {status.upcoming.map((id) => (
-              <li key={id}>
-                <strong>{id === "final" ? "Akhir petualangan" : `${id} soal selesai`}</strong>
-                <span>{id === "final" ? "Tersedia setelah Level 5 tuntas" : `Tersedia setelah menyelesaikan ${id} soal`}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {!available && !status.upcoming.length && (
-        <p className="kartu survey-card" role="status">Tidak ada survei tersisa.</p>
-      )}
+      <section className="kartu survey-card survey-list" aria-labelledby="survey-list-title">
+        <h2 id="survey-list-title">Survei tersisa</h2>
+        <ul>
+          {status.remaining.map((survey) => (
+            <li key={survey.id}>
+              <button type="button" aria-expanded={open?.id === survey.id}
+                onClick={() => setSelected(survey.id)}>
+                {survey.id === "early" ? "Kendala bermain (opsional)" :
+                  survey.id === "final" ? "Akhir petualangan" : `${survey.id} soal selesai`}
+              </button>
+              {open?.id === survey.id && (
+                <StudentSurvey key={survey.id} survey={survey} companion={companion} fromGameplay={false}
+                  onSubmit={(next) => { setSelected(null); onSubmit(next); }} />
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

@@ -143,12 +143,14 @@ export function gameRoutes(route, store) {
       const id = params[0];
       const status = surveyStatus(state);
       if (Object.hasOwn(state.surveyAnswers ?? {}, id)) return status;
-      const question = [status.required, status.early].find((survey) => survey?.id === id);
+      const question = status.remaining.find((survey) => survey.id === id);
       wajib(question, "Survei ini belum tersedia.", 409);
       wajib(Number.isInteger(body.answer) && body.answer >= 0 && body.answer < question.options.length,
         "Pilih satu jawaban.");
       const response = { answer: body.answer };
-      if (id === "final" && state.solved % 5 === 0) response.milestone = String(state.solved);
+      if (id === "final" && status.required?.id === id && state.solved % 5 === 0) {
+        response.milestone = String(state.solved);
+      }
       if (!await store.saveSurvey(current, id, response)) throw new ProgressChanged();
       return surveyStatus(await store.gameState(current));
     }));

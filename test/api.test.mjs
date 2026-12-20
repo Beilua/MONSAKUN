@@ -154,8 +154,15 @@ try {
 
   const surveysAtStart = await call("/surveys");
   assert.equal(surveysAtStart.early.id, "early");
-  assert.deepEqual(surveysAtStart.upcoming, ["5", "10", "15", "20", "25", "30", "35", "40", "45", "final"]);
-  assert.equal((await call("/surveys/5", "POST", { answer: 1 })).status, 409);
+  const checkpoints = ["5", "10", "15", "20", "25", "30", "35", "40", "45", "final"];
+  assert.deepEqual(surveysAtStart.remaining.map(({ id }) => id), ["early", ...checkpoints]);
+  assert.equal((await call("/surveys/50", "POST", { answer: 1 })).status, 409);
+  const answeredAhead = ["15", "final"];
+  for (const id of answeredAhead) {
+    const saved = await call(`/surveys/${id}`, "POST", { answer: 1 });
+    assert.equal(saved.status, 200);
+    assert.ok(saved.remaining.every((survey) => survey.id !== id));
+  }
   assert.equal((await call("/surveys/early", "POST", { answer: 1 })).earlyAnswered, true);
   assert.equal((await call("/admin/surveys")).status, 403);
 
@@ -185,8 +192,8 @@ try {
     if (n === 1) assert.equal(r.poin, 110);
     if (n === 4) assert.equal(r.poin, 132);
     total += r.poin;
-    if ((n + 1) % 5 === 0) {
-      const checkpoint = n === 49 ? "final" : String(n + 1);
+    const checkpoint = n === 49 ? "final" : String(n + 1);
+    if ((n + 1) % 5 === 0 && !answeredAhead.includes(checkpoint)) {
       assert.equal(r.survey.id, checkpoint);
       assert.equal((await call("/surveys")).required.id, checkpoint);
       if (bank[n + 1]) {
@@ -201,7 +208,8 @@ try {
       const retries = await Promise.all([1, 1].map((answer) =>
         call(`/surveys/${checkpoint}`, "POST", { answer })));
       assert.ok(retries.every((result) => result.status === 200 && result.required === null));
-      assert.deepEqual(retries[0].upcoming, surveysAtStart.upcoming.slice((n + 1) / 5));
+      assert.deepEqual(retries[0].remaining.map(({ id }) => id),
+        checkpoints.slice((n + 1) / 5).filter((id) => !answeredAhead.includes(id)));
     } else {
       assert.equal(r.survey, null);
     }
@@ -212,6 +220,7 @@ try {
       assert.equal(board.me.selesai, 19);
     }
   }
+  assert.deepEqual((await call("/surveys")).remaining, []);
   assert.equal((await call(`/questions/${bank[0].id}/answer`, "POST", { isian: "1/4" })).poin, 0);
   const { ranking: [r1], me } = await call("/leaderboard");
   assert.equal(r1.peringkat, 1); assert.equal(me.skor, total); assert.equal(r1.rata, Math.round((total / 50) * 10) / 10);

@@ -31,13 +31,14 @@ export function surveyQuestion(id) {
 
 export function surveyStatus(state) {
   const { solved = 0, surveyBase = 0, surveyAnswers = {}, levels } = state;
-  const complete = levels.some((level) => level.level === 5) && levels.every((level) => level.done === level.total);
+  const hasFinalLevel = levels.some((level) => level.level === 5);
+  const complete = hasFinalLevel && levels.every((level) => level.done === level.total);
   const newest = solved >= 5 && solved % 5 === 0 ? String(solved) : null;
   const covered = surveyAnswers.final?.milestone;
   const pending = [];
   for (let milestone = (Math.floor(surveyBase / 5) + 1) * 5; milestone <= solved; milestone += 5) {
     const id = String(milestone);
-    if (id === covered || (complete && id === newest && !Object.hasOwn(surveyAnswers, "final"))) continue;
+    if (id === covered || (complete && id === newest)) continue;
     if (!Object.hasOwn(surveyAnswers, id)) pending.push(id);
   }
   const finalAnswered = Object.hasOwn(surveyAnswers, "final");
@@ -47,19 +48,18 @@ export function surveyStatus(state) {
   }
   const required = pending.length ? surveyQuestion(pending[0]) : null;
   const early = solved < 5 && !Object.hasOwn(surveyAnswers, "early") ? surveyQuestion("early") : null;
-  const hasFinalLevel = levels.some((level) => level.level === 5);
   const projectedSolved = levels.reduce((total, level) => total + level.total - level.done, solved);
   const upcoming = pending.slice(1);
   for (let milestone = (Math.floor(Math.max(solved, surveyBase) / 5) + 1) * 5;
     milestone <= projectedSolved; milestone += 5) {
     const id = String(milestone);
-    if (hasFinalLevel && !finalAnswered && milestone === projectedSolved) continue;
+    if (hasFinalLevel && milestone === projectedSolved) continue;
     if (id !== covered && !Object.hasOwn(surveyAnswers, id)) upcoming.push(id);
   }
   if (hasFinalLevel && !complete && !finalAnswered) upcoming.push("final");
 
   return {
-    required, early, upcoming,
+    required, early, remaining: [required, early, ...upcoming.map(surveyQuestion)].filter(Boolean),
     earlyAnswered: Object.hasOwn(surveyAnswers, "early"),
   };
 }
