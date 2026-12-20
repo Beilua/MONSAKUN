@@ -13,6 +13,7 @@ import "./journey.css";
 
 function App() {
   const [user, setUser] = useState(undefined);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   useEffect(() => { api("/me").then((d) => setUser(d.user)).catch(() => setUser(null)); }, []);
   useEffect(() => {
     const saatKlik = (event) => {
@@ -28,11 +29,14 @@ function App() {
   }, []);
   const keluar = async () => { await api("/auth/logout", "POST", {}).catch(() => {}); setUser(null); };
   if (user === undefined) return <p className="memuat">Memuat...</p>;
-  if (!user) return <Login onSuccess={setUser} />;
+  if (!user) return <Login onSuccess={(account, registered = false) => {
+    setShowOnboarding(registered);
+    setUser(account);
+  }} />;
   return user.role === "guru"
     ? <Guru user={user} keluar={keluar} />
     : <StudentPlayProvider key={user.id} studentId={user.id}>
-        <Siswa user={user} setUser={setUser} keluar={keluar} />
+        <Siswa user={user} setUser={setUser} keluar={keluar} showOnboarding={showOnboarding} />
       </StudentPlayProvider>;
 }
 

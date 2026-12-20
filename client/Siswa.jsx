@@ -5,7 +5,6 @@ import Companion from "./Companion.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
 import StudentSurvey from "./StudentSurvey.jsx";
-import { useStudentPlay } from "./StudentPlay.jsx";
 import { Wardrobe } from "./StudentRewards.jsx";
 import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
@@ -58,9 +57,8 @@ function Sidebar({ page, buka, logout }) {
   );
 }
 
-export default function Siswa({ user, setUser, keluar }) {
-  const { saved, write } = useStudentPlay();
-  const [tour, setTour] = useState(() => saved.tour ? null : 0);
+export default function Siswa({ user, setUser, keluar, showOnboarding }) {
+  const [tour, setTour] = useState(() => showOnboarding ? 0 : null);
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
   const [survey, setSurvey] = useState(null);
@@ -101,7 +99,6 @@ export default function Siswa({ user, setUser, keluar }) {
   function closeTour(restoreFocus = true) {
     if (tour === null) return;
     setTour(null);
-    write("tour", "1");
     if (restoreFocus) {
       const selector = tourSteps[tour].target;
       requestAnimationFrame(() => {
@@ -289,11 +286,7 @@ export default function Siswa({ user, setUser, keluar }) {
             <section className="kartu survey-card" role="status">
               {!survey ? error || "Memuat survei…" : survey.earlyAnswered ? "Terima kasih sudah berbagi pengalamanmu!" : "Belum ada survei yang perlu diisi."}
             </section>)}
-          {page === "catatan" && <Tutorial karakter={user.karakter} replayTour={() => {
-            setTour(0);
-            setPage("beranda");
-            window.scrollTo(0, 0);
-          }} />}
+          {page === "catatan" && <Tutorial karakter={user.karakter} />}
           {page === "catatan" && (
             <section className="kartu">
               <h2>Poin dan peringkat</h2>
@@ -333,7 +326,7 @@ const KARTU_LATIHAN = [
 ];
 const URUTAN_LATIHAN = [3, 4, 2];
 
-function Tutorial({ karakter, replayTour }) {
+function Tutorial({ karakter }) {
   const [latihan, setLatihan] = useState(false);
   return (
     <section className="kartu panduan">
@@ -358,10 +351,7 @@ function Tutorial({ karakter, replayTour }) {
         </li>
       </ol>
       {latihan && <LatihanSemangka />}
-      <div className="baris">
-        {!latihan && <button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button>}
-        <button onClick={replayTour}>Ulangi tur</button>
-      </div>
+      {!latihan && <div className="baris"><button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button></div>}
     </section>
   );
 }

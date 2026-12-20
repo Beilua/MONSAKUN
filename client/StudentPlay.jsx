@@ -19,7 +19,7 @@ export const useStudentPlay = () => useContext(StudentPlay);
 
 export function StudentPlayProvider({ studentId, children }) {
   const prefix = `monsakun.student.${studentId}.`;
-  const keys = ["tour", "equipped", ...accessories.map(({id}) => id)];
+  const keys = ["equipped", ...accessories.map(({id}) => id)];
   const [saved, setSaved] = useState(() => Object.fromEntries(keys.map(key => [key, read(prefix + key)])));
 
   useEffect(() => {

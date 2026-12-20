@@ -26,7 +26,8 @@ try {
       assert.ok(res.ok(),path+" "+res.status());
       return res.json();
     };
-    await post("auth/register",{nama:({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width],password:"rahasia1"});
+    const studentName = ({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width];
+    const password = "rahasia1";
     const bank = buatSoal().slice(0,10);
     const el = selector=>page.locator(selector);
     const click = name=>page.getByRole("button",{name,exact:true}).click();
@@ -39,6 +40,14 @@ try {
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
     await page.goto(url);
+    const registrationTab = page.getByRole("button", { name: "Registrasi", exact: true });
+    const registrationToggle = page.getByRole("button", { name: "Buat akun baru", exact: true });
+    await registrationTab.or(registrationToggle).filter({ visible: true }).click();
+    const registration = page.getByRole("form", { name: "Registrasi" });
+    await registration.getByLabel("Nama (dipakai untuk login)").fill(studentName);
+    await registration.getByLabel("Kata sandi baru (min. 6)").fill(password);
+    await registration.getByLabel("Ulangi kata sandi").fill(password);
+    await registration.getByRole("button", { name: "Daftar", exact: true }).click();
     async function checkSpotlight(selector) {
       await page.waitForFunction(selector => {
         const target = document.querySelector(selector)?.getBoundingClientRect();
@@ -192,14 +201,28 @@ try {
         await check("wardrobe-equipped");
       }
       if (label === "Catatan" && width === 390) {
-        await click("Ulangi tur");
-        await el(".student-tour").waitFor();
-        await click("Lewati");
+        assert.equal(await page.getByRole("button", {name:"Ulangi tur"}).count(),0);
+        await page.getByRole("button", {name:"Coba latihan"}).waitFor();
       }
     }
     await page.reload();
     await el(".home-quest .worn-accessory").waitFor();
     assert.equal(await el(".student-tour").count(),0);
+    if (width === 1280) {
+      const returning = await browser.newPage({ viewport: { width, height: 844 } });
+      try {
+        await returning.goto(url);
+        const login = returning.getByRole("form", { name: "Login", exact: true });
+        await login.getByLabel("Nama atau NIS").fill(studentName);
+        await login.getByLabel("Kata sandi", { exact: true }).fill(password);
+        await login.getByRole("button", { name: "Masuk", exact: true }).click();
+        await returning.locator(".home-quest").waitFor();
+        assert.equal(await returning.locator(".student-tour").count(),0);
+        if (process.env.SHOTS) await returning.screenshot({path:join(process.env.SHOTS,"returning-student.png")});
+      } finally {
+        await returning.close();
+      }
+    }
     console.log(width,"passed");
     await page.close();
   }

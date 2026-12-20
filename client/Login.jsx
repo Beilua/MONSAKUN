@@ -95,7 +95,7 @@ function FormDaftar({ aktif, config, onSuccess }) {
     setError(""); setLoading(true);
     try {
       const { user } = await api("/auth/register", "POST", f);
-      onSuccess(user);
+      onSuccess(user, true);
     } catch (err) { setError(err.message); setLoading(false); }
   }
 
