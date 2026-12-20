@@ -2,7 +2,8 @@ import { playCue } from "./sounds.js";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import Companion from "./Companion.jsx";
+import Companion, { Sprite } from "./Companion.jsx";
+import { RewardChest } from "./StudentRewards.jsx";
 import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
@@ -16,12 +17,13 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const [detik, setDetik] = useState(0);
   const [error, setError] = useState("");
   const [sibuk, setSibuk] = useState(false);
+  const [drop, setDrop] = useState(null);
   const [seret, setSeret] = useState(null);
   const awal = useRef(null);
   const baruDigeser = useRef(false);
   const progresSebelumnya = useRef(null);
 
-  const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); awal.current = null; };
+  const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); setDrop(null); awal.current = null; };
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -32,6 +34,12 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       setNo(i < 0 ? 0 : i);
     }).catch((e) => setError(e.message));
   }, [level]);
+
+  useEffect(() => {
+    if (!drop) return;
+    const timeout = setTimeout(() => setDrop(null), 550);
+    return () => clearTimeout(timeout);
+  }, [drop]);
 
   const q = soal?.[no];
   const totalTahap = soal ? Math.ceil(soal.length / 2) : 5;
@@ -70,6 +78,11 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     return () => clearInterval(t);
   }, [status?.selesai, Boolean(status)]);
 
+  const questionReady = Boolean(status);
+  useEffect(() => {
+    if (questionReady) document.querySelector(".question-heading")?.focus();
+  }, [questionReady, q?.id]);
+
   if (!soal) {
     return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
   }
@@ -86,10 +99,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   // Pindahkan kartu ke slot tujuan (null = kembali ke tumpukan). Antar-slot saling bertukar.
   function pindah(kartu, ke) {
-    if ((isiSlot.indexOf(kartu) < 0 ? null : isiSlot.indexOf(kartu)) !== ke) playCue("card");
-    if (ke !== null && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
-      document.querySelector(`[data-slot="${ke}"]`)?.animate(
-        [{ transform:"scale(.98)" }, { transform:"scale(1)" }], 180);
+    const from = isiSlot.indexOf(kartu);
+    if ((from < 0 ? null : from) !== ke) {
+      playCue("card");
+      setDrop(ke === null ? null : { slot: ke });
     }
     setSusunan((lama) => {
       const s = Array.from({ length: q.slot }, (_, k) => lama[k] ?? null);
@@ -133,11 +146,12 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   // Klik / tombol Enter tetap bisa dipakai sebagai cadangan.
   const klik = (aksi) => (e) => {
     if (baruDigeser.current && e.detail > 0) { baruDigeser.current = false; return; }
-    aksi();
+    aksi(e);
   };
 
   async function periksa(e) {
     e?.preventDefault();
+    if (sibuk) return;
     if (!status.tersusun && !lengkap) return setError("Isi semua kotak dulu.");
     if (status.tersusun && !isian.trim()) return setError("Isi jawabanmu dulu.");
     setSibuk(true); setError("");
@@ -177,56 +191,69 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         <div><h2>Selamat datang di {RUANG[level-1][0]}!</h2>
           <p>Misi kita kali ini: {RUANG[level-1][1].toLowerCase()}. Ayo susun cerita bersama!</p>
         </div>
-        <button className="utama" onClick={() => setIntro(false)}>Mulai soal</button>
+        <button className="utama" onClick={() => setIntro(false)} autoFocus>Mulai soal</button>
       </section>}
       {!intro && !status && <p role="status">{error || (babakGoblin ? "Goblin menghadang..." : "Membuka soal...")}</p>}
 
       {status && (
         <section className="kartu">
           <div className="baris">
-            <h2>{babakGoblin ? "Tantangan Goblin" : `Latihan Tahap ${tahap}`}</h2>
+            <h2 className="question-heading" tabIndex={-1}>{babakGoblin ? "Tantangan Goblin" : `Latihan Tahap ${tahap}`}</h2>
             {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
           </div>
           <div className="mission">
-            <Companion key={q.id} pet={companion} hint={hint} happy={hasil?.benar} thinking={hasil && !hasil.benar}/>
-            <strong className="model">{q.model}</strong>
+            <div className="puzzle">
+              <strong className="model">{q.model}</strong>
+              {!status.tersusun && <p>Ketuk atau geser kartu sesuai urutan cerita.</p>}
+              {isiSlot.map((c, k) => (
+                <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
+                  data-drop={drop?.slot === k}
+                  className={`slot${seret?.atas === k ? " atas" : ""}${seret && seret.kartu === c ? " diangkat" : ""}`}
+                  {...seretKartu(c)} onClick={klik(() => { if (c !== null) pindah(c, null); })}>
+                  <b>{k + 1}</b> {c !== null ? q.cards[c] : status.selesai ? "" : "Taruh kartu di sini"}
+                </button>
+              ))}
+              {!status.tersusun && (
+                <>
+                  <div className="deretan" data-tumpukan>
+                    {q.cards.map((c, i) => !isiSlot.includes(i) && (
+                      <button key={i} type="button" className={`soal${seret?.kartu === i ? " diangkat" : ""}`} {...seretKartu(i)}
+                        onClick={klik(e => {
+                          const k = isiSlot.indexOf(null);
+                          if (k < 0) return;
+                          const section = e.currentTarget.closest(".puzzle");
+                          pindah(i, k);
+                          if (e.detail === 0) requestAnimationFrame(() => {
+                            section.querySelector(k === isiSlot.lastIndexOf(null) ? "[data-answer]" : ".soal")?.focus();
+                          });
+                        })}>{c}</button>
+                    ))}
+                  </div>
+                  <div className="baris">
+                    <button data-answer className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
+                    <button onClick={() => setSusunan([])}>Ulangi susunan</button>
+                  </div>
+                  {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
+                </>
+              )}
+              {status.tersusun && !status.selesai && (
+                <form className="baris" onSubmit={periksa}>
+                  <label className="field">Isi bagian yang kosong (__)
+                    <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
+                  </label>
+                  <button data-answer className="utama" disabled={sibuk}>Periksa jawaban</button>
+                </form>
+              )}
+            </div>
+            {!status.selesai && <aside className="puzzle-hint" aria-labelledby="puzzle-hint-title">
+              <Companion key={q.id} pet={companion} hint={hint} happy={hasil?.benar} thinking={hasil && !hasil.benar}/>
+              <div><h3 id="puzzle-hint-title">Petunjuk temanmu</h3><p>{hint}</p></div>
+            </aside>}
           </div>
-          {!status.tersusun && <p>Ketuk atau geser kartu sesuai urutan cerita.</p>}
-          {isiSlot.map((c, k) => (
-            <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
-              className={`slot${seret?.atas === k ? " atas" : ""}${seret && seret.kartu === c ? " diangkat" : ""}`}
-              {...seretKartu(c)} onClick={klik(() => c !== null && pindah(c, null))}>
-              <b>{k + 1}</b> {c !== null ? q.cards[c] : status.selesai ? "" : "Taruh kartu di sini"}
-            </button>
-          ))}
-          {!status.tersusun && (
-            <>
-              <div className="deretan" data-tumpukan>
-                {q.cards.map((c, i) => !isiSlot.includes(i) && (
-                  <button key={i} type="button" className={`soal${seret?.kartu === i ? " diangkat" : ""}`} {...seretKartu(i)}
-                    onClick={klik(() => { const k = isiSlot.indexOf(null); if (k >= 0) pindah(i, k); })}>{c}</button>
-                ))}
-              </div>
-              <div className="baris">
-                <button data-answer className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
-                <button onClick={() => setSusunan([])}>Ulangi susunan</button>
-              </div>
-              {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
-            </>
-          )}
-          {status.tersusun && !status.selesai && (
-            <form className="baris" onSubmit={periksa}>
-              <label className="field">Isi bagian yang kosong (__)
-                <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
-              </label>
-              <button data-answer className="utama" disabled={sibuk}>Periksa jawaban</button>
-            </form>
-          )}
           {error && <p role="alert" className="error">{error}</p>}
           {hasil && !error && (hasil.benar ? <p role="status" className="benar">{hasil.pesan}</p> :
             <div className="retry" role="status">
-              <Companion pet={companion} thinking hint={hint}/>
-              <div><b>Coba lagi!</b> {hasil.pesan}<p>{hint}</p></div>
+              <div><b>Coba lagi!</b> {hasil.pesan}</div>
               <button onClick={e => {
                 e.currentTarget.closest("section").querySelector("input, .slot")?.focus();
                 setHasil(null);
@@ -235,7 +262,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
           {status.selesai && (
             <>
               {belum < 0 && (terakhir || hasil?.poin > 0) &&
-                <Celebration level={level} pet={companion}/>}
+                <Celebration level={level} pet={companion} earned={Boolean(hasil?.poin)}/>}
               <p>{babakGoblin && terakhir ? "Goblin menyingkir!" : babakGoblin ? "Serangan tepat!" : "Soal berhasil!"} Jawaban: <b>{status.hasil}</b></p>
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
@@ -257,24 +284,40 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   );
 }
 
-function Celebration({level, pet}) {
-  const [stars, setStars] = useState(null);
+const confetti = Array.from({ length: 18 }, (_, i) => ({
+  "--piece-x": `${((i * 61) % 230) - 115}px`,
+  "--piece-y": `${-24 - (i * 29) % 90}px`,
+  "--piece-angle": `${i * 47}deg`,
+  backgroundColor: ["#d45c63", "#dc9d24", "#509875"][i % 3],
+}));
+
+function Celebration({level, pet, earned}) {
+  const [room, setRoom] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   const panel = useRef(null);
   useEffect(() => {
     let active = true;
     panel.current.scrollIntoView({block:"center"});
     api("/levels").then(({levels}) => {
-      const room = levels.find(room => room.level === level);
-      if (active) setStars(room?.bintang ?? -1);
-    }).catch(() => { if (active) setStars(-1); });
+      if (!active) return;
+      const completed = levels.find(room => room.level === level && room.bintang && room.done === room.total);
+      if (completed) setRoom(completed);
+      else setFailed(true);
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [level, attempt]);
-  return <div className="celebration" role="status" ref={panel}>
-    <Companion pet={pet} happy hint="Buka peta untuk melihat perjalananmu!"/>
-    <h2>Level {level} tuntas!</h2>
-    {stars === null ? "Menghitung bintang…" : stars < 0 ?
-      <button onClick={() => {setStars(null); retry(attempt+1);}}>Muat ulang bintang</button> :
-      <strong aria-label={stars+" dari 3 bintang"}>{"★".repeat(stars)}{"☆".repeat(3-stars)}</strong>}
-  </div>;
+  return <section className="celebration" ref={panel} aria-label="Hadiah level">
+    {room && earned && <div className="reward-confetti" aria-hidden="true">
+      {confetti.map((style, i) => <i key={i} style={style}/>)}
+    </div>}
+    <Sprite pet={pet} happy />
+    <div className="reward-stars" role="status">
+      <h2>Level {level} tuntas!</h2>
+      {room ? <strong aria-label={room.bintang + " dari 3 bintang"}>{"★".repeat(room.bintang)}{"☆".repeat(3 - room.bintang)}</strong> :
+        !failed && "Menghitung bintang…"}
+    </div>
+    {failed && <button onClick={() => { setFailed(false); retry(attempt + 1); }}>Muat ulang bintang</button>}
+    {room && <RewardChest room={room}/>}
+  </section>;
 }

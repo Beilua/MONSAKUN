@@ -45,6 +45,18 @@ try {
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
     await page.goto(url);
+    await el(".student-tour").waitFor();
+    await check("tour");
+    if (width === 320) await page.keyboard.press("Escape");
+    else {
+      await page.getByRole("button", {name:"Lanjut", exact:true}).focus();
+      await page.keyboard.press("Enter");
+      await el('.castle').waitFor();
+      await click("Lanjut");
+      await click("Siap!");
+      assert.equal(await el(".home-quest .pixel-button").evaluate(btn => btn === document.activeElement),true);
+    }
+    await el(".student-tour").waitFor({state:"hidden"});
     await click(touch ? "Ayam" : width===768 ? "Hamster" : "Kucing");
     await el('.pet-choices [aria-pressed=true]').waitFor();
     await check("home");
@@ -83,7 +95,11 @@ try {
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
     } else await card.dragTo(slot);
     await el('.slot[data-isi=true]').waitFor();
-    for (const i of q.solutions[0].slice(1)) await click(q.cards[i]);
+    for (const i of q.solutions[0].slice(1)) {
+      const option = page.getByRole("button", { name:q.cards[i], exact:true });
+      if (width === 1280) await option.press("Enter");
+      else await option.click();
+    }
     await click("Periksa susunan");
     await el(".game input").fill("99");
     await click("Periksa jawaban");
@@ -93,6 +109,12 @@ try {
     await click("Periksa jawaban");
     await el(".celebration strong").waitFor();
     await check("result");
+    if (touch) {
+      assert.equal(await el(".reward-confetti").isVisible(),false);
+    } else {
+      await click("Buka peti Level 1");
+      await page.getByText("Pita Merah tersimpan di Koleksi.").waitFor();
+    }
     await click("Kembali ke peta");
     await el('.floor[data-locked=false]').nth(1).waitFor();
     await el(".floor").first().click();
@@ -102,7 +124,23 @@ try {
       if (!await page.getByRole("button",{name:label,exact:true}).isVisible()) await click("Lainnya");
       await click(label);
       await check(label);
+      if (label === "Koleksi") {
+        assert.equal(await el(".accessory-slots button").count(),5);
+        if (touch) await click("Buka peti Level 1");
+        assert.equal(await el(".pending-chests").count(),0);
+        await click("Pita Merah");
+        await el('.wardrobe .worn-accessory').evaluate(img => img.decode());
+        await check("wardrobe-equipped");
+      }
+      if (label === "Catatan" && width === 390) {
+        await click("Ulangi tur");
+        await el(".student-tour").waitFor();
+        await click("Lewati");
+      }
     }
+    await page.reload();
+    await el(".home-quest .worn-accessory").waitFor();
+    assert.equal(await el(".student-tour").count(),0);
     console.log(width,"passed");
     await page.close();
   }

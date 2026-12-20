@@ -16,13 +16,13 @@ function route(from, to) {
   return [[50, floors[from]], ...steps, [50, floors[to]]];
 }
 
-export default function Castle({ levels, pet, start }) {
+export default function Castle({ levels, pet, start, touring }) {
   const current = Math.max(0, levels.findLastIndex(l => l.terbuka));
   const [locked, setLocked] = useState(null);
   const [walking, setWalking] = useState(false);
   const here = useRef(null), walker = useRef(null), animation = useRef(null);
   useEffect(() => {
-    here.current?.scrollIntoView({ block: "nearest" });
+    if (!touring) here.current?.scrollIntoView({ block: "nearest" });
     return () => animation.current?.cancel();
   }, [current, levels.length]);
   useEffect(() => {

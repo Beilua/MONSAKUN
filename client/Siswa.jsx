@@ -4,6 +4,9 @@ import { api } from "./api.js";
 import Companion from "./Companion.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
+import { useStudentPlay } from "./StudentPlay.jsx";
+import { Wardrobe } from "./StudentRewards.jsx";
+import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
 import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
 
@@ -54,6 +57,8 @@ function Sidebar({ page, buka, logout }) {
 }
 
 export default function Siswa({ user, setUser, keluar }) {
+  const { saved, write } = useStudentPlay();
+  const [tour, setTour] = useState(() => saved.tour ? null : 0);
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
   const [ranking, setRanking] = useState([]);
@@ -90,7 +95,33 @@ export default function Siswa({ user, setUser, keluar }) {
   }, [rankingPage]);
   useEffect(muat, [muat]);
 
+  function closeTour(restoreFocus = true) {
+    if (tour === null) return;
+    setTour(null);
+    write("tour", "1");
+    if (restoreFocus) {
+      const selector = tourSteps[tour].target;
+      requestAnimationFrame(() => {
+        const target = document.querySelector(selector);
+        const control = target?.querySelector("button:not(:disabled)") ?? target;
+        (control ?? document.querySelector(".navigasi-siswa[aria-current]"))?.focus();
+      });
+    }
+  }
+
+  function advanceTour() {
+    if (tour === tourSteps.length - 1) return closeTour();
+    setTour(tour + 1);
+    setPage(tourSteps[tour + 1].page);
+  }
+
+  function startLevel(level) {
+    closeTour(false);
+    setMain(level);
+  }
+
   function buka(halaman) {
+    closeTour(false);
     window.scrollTo(0, 0);
     setPage(halaman);
     muat();
@@ -129,10 +160,10 @@ export default function Siswa({ user, setUser, keluar }) {
   const [, judul, sub] = MENU.find((m) => m[0] === page);
 
   return (
-    <div className="dasbor beranda-piksel" data-page={page}>
+    <div className="dasbor beranda-piksel" data-page={page} data-tour={tour ?? undefined}>
       <Sidebar page={page} buka={buka} logout={() => setKonfirmasiKeluar(true)} />
       <main className="isi">
-        {page === "peta" ? <h1 className="map-title">{judul}</h1> : <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
+        {page === "peta" ? <h1 className="map-title" tabIndex={-1}>{judul}</h1> : <header className={page === "beranda" ? "banner" : "banner chapter-banner"}>
           {PAGE_ART[page] && <img className="chapter-art" src={`/img/i_${PAGE_ART[page]}.png`} alt="" />}
           {page === "beranda" && <LibraryIcon name="books"/>}
           <div className="kotak"><h1>{page === "beranda" ? `Selamat datang, ${user.nama}!` : judul}</h1><div>{sub}</div></div>
@@ -143,6 +174,7 @@ export default function Siswa({ user, setUser, keluar }) {
           </div>
         </header>}
         <div className="konten" key={page}>
+          {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour} />}
           {error && <p className="error" role="alert">{error}</p>}
 
           {page === "beranda" && (
@@ -154,7 +186,7 @@ export default function Siswa({ user, setUser, keluar }) {
                     <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
                     <progress className="quest-progress" aria-label="Progres level" value={berikut.done} max={berikut.total || 1} />
                     <p>{berikut.done} dari {berikut.total} soal selesai</p>
-                    <button className="pixel-button" onClick={() => setMain(berikut.level)}>
+                    <button className="pixel-button" onClick={() => startLevel(berikut.level)}>
                       {berikut.done ? "Lanjutkan" : "Mulai"} level <span aria-hidden="true">→</span>
                     </button>
                   </div>
@@ -226,6 +258,7 @@ export default function Siswa({ user, setUser, keluar }) {
             </section>
           )}
 
+          {page === "koleksi" && <Wardrobe pet={companion} levels={levels} />}
           {page === "koleksi" && (
             <section className="kartu koleksi">
               {[["Buku", "books"], ["Lilin", "candle"], ["Labu", "pumpkin"], ["Tengkorak", "skull"], ["Bulan", "moon"]].map(([nama, f], i) => (
@@ -242,10 +275,14 @@ export default function Siswa({ user, setUser, keluar }) {
           </>}
 
           {page === "peta" && (
-            <Castle levels={levels} pet={companion} start={setMain} />
+            <Castle levels={levels} pet={companion} start={startLevel} touring={tour !== null} />
           )}
 
-          {page === "catatan" && <Tutorial karakter={user.karakter} />}
+          {page === "catatan" && <Tutorial karakter={user.karakter} replayTour={() => {
+            setTour(0);
+            setPage("beranda");
+            window.scrollTo(0, 0);
+          }} />}
           {page === "catatan" && (
             <section className="kartu">
               <h2>Poin dan peringkat</h2>
@@ -285,7 +322,7 @@ const KARTU_LATIHAN = [
 ];
 const URUTAN_LATIHAN = [3, 4, 2];
 
-function Tutorial({ karakter }) {
+function Tutorial({ karakter, replayTour }) {
   const [latihan, setLatihan] = useState(false);
   return (
     <section className="kartu panduan">
@@ -309,8 +346,11 @@ function Tutorial({ karakter }) {
           <h3>3. Isi pecahan</h3><p>Satu dari empat bagian sama besar ditulis 1/4. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
         </li>
       </ol>
-      {latihan ? <LatihanSemangka /> :
-        <button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button>}
+      {latihan && <LatihanSemangka />}
+      <div className="baris">
+        {!latihan && <button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button>}
+        <button onClick={replayTour}>Ulangi tur</button>
+      </div>
     </section>
   );
 }

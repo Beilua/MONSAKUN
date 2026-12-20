@@ -5,6 +5,7 @@ import { api } from "./api.js";
 import BackgroundMusic from "./BackgroundMusic.jsx";
 import Login from "./Login.jsx";
 import Siswa from "./Siswa.jsx";
+import { StudentPlayProvider } from "./StudentPlay.jsx";
 import Guru from "./Guru.jsx";
 import "./style.css";
 import "./dashboard.css";
@@ -30,7 +31,9 @@ function App() {
   if (!user) return <Login onSuccess={setUser} />;
   return user.role === "guru"
     ? <Guru user={user} keluar={keluar} />
-    : <Siswa user={user} setUser={setUser} keluar={keluar} />;
+    : <StudentPlayProvider key={user.id} studentId={user.id}>
+        <Siswa user={user} setUser={setUser} keluar={keluar} />
+      </StudentPlayProvider>;
 }
 
 createRoot(document.getElementById("root")).render(<>
