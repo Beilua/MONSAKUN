@@ -40,7 +40,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
       assert.deepEqual(errors,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),screen);
-      if(process.env.SHOTS && [390,1280].includes(width)) await page.screenshot({path:join(process.env.SHOTS,width+screen+".png"),fullPage:!screen.startsWith("tour")});
+      if(process.env.SHOTS && [390,1280].includes(width)) await page.screenshot({path:join(process.env.SHOTS,width+screen+".png"),fullPage:!screen.startsWith("tour") && screen !== "success"});
     }
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
@@ -83,6 +83,8 @@ try {
     await el(".floor [role=status]").waitFor();
     await el(".floor").first().click();
     await el(".welcome").waitFor();
+    assert.equal(await el(".castle-room").getAttribute("src"),"/img/castle.png");
+    await el(".castle-room").evaluate(img => img.decode());
     await check("intro");
     assert.equal(starts,0);
     await click("Mulai soal");
@@ -114,13 +116,21 @@ try {
       else await option.click();
     }
     await click("Periksa susunan");
+    await el(".success-pop").waitFor({state:"attached"});
+    assert.equal(await el(".success-pop").isVisible(),!touch);
     await el(".game input").fill("99");
     await click("Periksa jawaban");
     await el(".retry").waitFor();
+    assert.equal(await el(".success-pop").count(),0);
     await click("Coba lagi");
     await el(".game input").fill(q.terima[0]);
     await click("Periksa jawaban");
     await el(".celebration strong").waitFor();
+    await el(".success-pop.solved").waitFor({state:"attached"});
+    if (!touch) {
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".success-pop.solved")).opacity) > .9);
+      await check("success");
+    }
     await check("result");
     if (touch) {
       assert.equal(await el(".reward-confetti").isVisible(),false);

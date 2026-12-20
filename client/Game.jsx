@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion, { Sprite } from "./Companion.jsx";
 import { RewardChest } from "./StudentRewards.jsx";
-import { RUANG, gambarRuang, gambarKarakter } from "./tema.js";
+import { RUANG, castleArt, castleHeight, castleRoomBounds, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
   const [intro, setIntro] = useState(true);
@@ -88,7 +88,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   }
   const terakhir = no === soal.length - 1;
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
-  const posisiHero = posisi;
+  const room = castleRoomBounds(level);
   const count = soal.filter(item => item.selesai).length;
   const hint = status?.tersusun ? "Baca kalimatnya lagi. Apa yang harus diisi?" :
     "Cari bagian awal cerita. Cocokkan angkanya dengan misi.";
@@ -179,10 +179,12 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         <progress value={count} max={soal.length} aria-label="Soal selesai"/>
         <b>{count}/{soal.length} soal</b>
       </div>
-      <div className="panggung">
-        <img className="latar" src={gambarRuang(level)} alt="" />
+      <div className="panggung" data-room={level}>
+        <img className="latar castle-room" src={castleArt} alt=""
+          style={{ top: `${-room.top / room.height * 100}%`, height: `${castleHeight / room.height * 100}%` }} />
+        <div className="room-shade" aria-hidden="true" />
         {Array.from({ length: totalTahap }, (_, i) => <i key={i} className={`permata${i + 1 <= tahap ? " dilewati" : ""}`} style={{ left: `${12 + i * (60 / Math.max(1, totalTahap - 1))}%` }} />)}
-        <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${posisiHero}%` }} />
+        <img className="hero" src={gambarKarakter(karakter)} alt="Tokohmu" style={{ left: `${posisi}%` }} />
         {babakGoblin && !(terakhir && status?.selesai) && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
       </div>
 
@@ -251,7 +253,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
             </aside>}
           </div>
           {error && <p role="alert" className="error">{error}</p>}
-          {hasil && !error && (hasil.benar ? <p role="status" className="benar">{hasil.pesan}</p> :
+          {hasil && !error && (hasil.benar ? <>
+            <p role="status" className="benar">{hasil.pesan}</p>
+            <SuccessPop key={`${q.id}-${hasil.selesai}`} solved={hasil.selesai} levelComplete={belum < 0} points={hasil.poin}/>
+          </> :
             <div className="retry" role="status">
               <div><b>Coba lagi!</b> {hasil.pesan}</div>
               <button onClick={e => {
@@ -290,6 +295,20 @@ const confetti = Array.from({ length: 18 }, (_, i) => ({
   "--piece-angle": `${i * 47}deg`,
   backgroundColor: ["#d45c63", "#dc9d24", "#509875"][i % 3],
 }));
+
+function SuccessPop({ solved, levelComplete, points }) {
+  return createPortal(<div className={`success-pop${solved ? " solved" : ""}`} aria-hidden="true">
+    <i className="success-spark" />
+    <div>
+      <strong>{solved ? "Hebat! Jawaban benar!" : "Susunan tepat!"}</strong>
+      {solved && points > 0 && <span>+{points} poin</span>}
+    </div>
+    <i className="success-spark" />
+    {solved && !levelComplete && <div className="answer-confetti">
+      {confetti.map((style, i) => <i key={i} style={style}/>)}
+    </div>}
+  </div>, document.body);
+}
 
 function Celebration({level, pet, earned}) {
   const [room, setRoom] = useState(null);

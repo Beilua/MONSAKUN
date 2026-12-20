@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Sprite } from "./Companion.jsx";
-import { RUANG } from "./tema.js";
+import { RUANG, castleArt, castleHeight, castleFloors as floors, castleRoomBounds } from "./tema.js";
 
-// Floorboards and stair landings in the 1024 × 1536 castle illustration.
-const floors = [1506, 1176, 889, 596, 302];
-const percent = y => y / 1536 * 100 + "%";
+const percent = y => y / castleHeight * 100 + "%";
 function route(from, to) {
   const steps = [];
   for (let i = Math.min(from, to); i < Math.max(from, to); i++) {
@@ -43,13 +41,13 @@ export default function Castle({ levels, pet, start, touring }) {
 
   if (!levels.length) return null;
   return <section className="castle" aria-label="Peta perpustakaan">
-    <img src="/img/castle.png" alt="" />
+    <img src={castleArt} alt="" />
     {levels.map((room, i) => {
-      const top = floors[i+1] || 0;
+      const { top, height } = castleRoomBounds(room.level);
       const active = i === current;
       const complete = room.total > 0 && room.done === room.total;
       return <button key={room.level} ref={active ? here : null}
-        style={{top:percent(top),height:percent((i === 0 ? 1536 : floors[i])-top)}}
+        style={{top:percent(top),height:percent(height)}}
         className="floor" aria-current={active ? "step" : undefined}
         data-locked={!room.terbuka} aria-disabled={walking} onClick={() => visit(room,i)}
         aria-label={`Level ${room.level}, ${RUANG[i][0]}, ${RUANG[i][1]}, ${!room.terbuka ? "terkunci" : complete ? room.bintang+" bintang" : room.done+" dari "+room.total+" soal"}`}>

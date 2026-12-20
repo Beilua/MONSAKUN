@@ -93,7 +93,7 @@
 }
 
 .game { max-width:960px; gap:10px }
-.game .panggung { aspect-ratio:auto; height:clamp(100px,12vw,145px); border:4px solid #603a24 }
+.game .panggung { aspect-ratio:auto; height:clamp(116px,20vw,220px); border:4px solid #603a24; isolation:isolate }
 .game .hero,.game .goblin { height:66%; image-rendering:pixelated }
 .journey-progress,.mission,.retry { display:flex; align-items:center; gap:12px }
 .journey-progress progress { flex:1; min-width:0; accent-color:#a5531e; height:18px }
@@ -117,9 +117,12 @@
 .game .welcome { flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px }
 .welcome > div { flex:1 1 220px }
 .celebration { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; padding:12px; background:#ffdf91; border:3px solid #a7642a; border-radius:8px }
+.celebration,.success-pop {
+  --pixel-spark:polygon(40% 0,60% 0,60% 25%,75% 25%,75% 40%,100% 40%,100% 60%,75% 60%,75% 75%,60% 75%,60% 100%,40% 100%,40% 75%,25% 75%,25% 60%,0 60%,0 40%,25% 40%,25% 25%,40% 25%);
+}
 .celebration strong { color:#85430d; font-size:26px; letter-spacing:3px }
 @media(prefers-reduced-motion:no-preference) {
-  .celebration::before,.celebration::after { content:""; width:20px; height:20px; background:url(/img/spark.svg) center/contain; animation:joy .55s steps(5) 3 }
+  .celebration::before,.celebration::after { content:""; width:20px; height:20px; background:#ffcf44; clip-path:var(--pixel-spark); animation:joy .55s steps(5) 3 }
 }
 
 .game .goblin { left:auto; right:5% }
@@ -355,4 +358,53 @@
 @keyframes chest-reveal {
   from { transform:translateY(7px) scale(.75); opacity:.25 }
   to { transform:translateY(0) scale(1); opacity:1 }
+}
+
+.game .castle-room {
+  inset-inline:auto; inset-block-end:auto; left:50%; width:auto; min-width:100%;
+  max-width:none; transform:translateX(-50%); object-fit:fill; image-rendering:pixelated;
+}
+.room-shade {
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(transparent 48%, #31203a66);
+}
+.game .panggung .permata { width:clamp(9px,2%,16px); border:2px solid #6c4226; box-shadow:none; background:#e5d0ab }
+.game .panggung .permata.dilewati { border-color:#a96b24; background:#ffd564; box-shadow:0 0 8px #ffd88799 }
+
+.success-pop {
+  position:fixed; z-index:20; top:max(14px, env(safe-area-inset-top)); left:50%;
+  translate:-50% 0; display:flex; align-items:center; justify-content:center; gap:8px;
+  width:max-content; max-width:calc(100vw - 24px); padding:9px 12px;
+  border:3px solid #81460d; border-radius:10px; box-shadow:0 4px #81460d;
+  background:#ffdb79; color:#482707; text-align:center; pointer-events:none;
+  animation:success-pop 1.9s both;
+}
+.success-pop.solved { background:#bdeca1; color:#204421; border-color:#3b7043; box-shadow:0 4px #3b7043 }
+.success-pop strong { font:700 clamp(17px,4.2vw,24px) Library,monospace; display:block }
+.success-pop span { font:800 16px Journey,sans-serif; display:block }
+.success-spark {
+  width:clamp(18px,5vw,27px); aspect-ratio:1; flex:none; clip-path:var(--pixel-spark);
+  background:radial-gradient(#fffbe5 20%, #ffd44f 36%, #b16814 72%);
+  animation:success-spark .5s steps(4) 2;
+}
+.success-spark:last-of-type { animation-delay:.15s }
+.answer-confetti { position:absolute; inset:64% 0 auto; z-index:-1 }
+.answer-confetti i { position:absolute; left:12%; width:6px; height:6px; animation:answer-burst .9s .12s ease-out both }
+.answer-confetti i:nth-child(even) { left:88% }
+@keyframes answer-burst {
+  0% { transform:translate(0,0); opacity:0 }
+  18%,65% { opacity:1 }
+  100% { transform:translate(var(--piece-x),calc(-1 * var(--piece-y))) rotate(var(--piece-angle)); opacity:0 }
+}
+@keyframes success-pop {
+  0% { opacity:0; transform:translateY(-8px) scale(.9) }
+  14%, 78% { opacity:1; transform:translateY(0) scale(1) }
+  100% { opacity:0; transform:translateY(-8px) }
+}
+@keyframes success-spark {
+  0%,100% { transform:scale(.8) }
+  50% { transform:scale(1.18) rotate(13deg) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .success-pop { display:none }
 }
