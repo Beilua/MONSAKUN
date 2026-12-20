@@ -12,7 +12,7 @@ import { mutationContext, StoreConflict, StoreUnavailable } from "./store.js";
 const DIST = fileURLToPath(new URL("../dist", import.meta.url));
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
-  ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav",
+  ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav", ".mp3": "audio/mpeg",
 };
 
 async function bacaBody(req) {

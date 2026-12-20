@@ -204,3 +204,19 @@ td ol { margin: 0; padding-left: 18px; }
   .dasbor .konten, .dasbor button { animation: none; transition: none; }
   .dasbor button:not(:disabled):hover { transform: none; }
 }
+
+.musik-latar {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 40;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #997753;
+  border-radius: 10px;
+  background: #fff1d5;
+  color: #482d19;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}

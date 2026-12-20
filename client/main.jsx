@@ -2,6 +2,7 @@ import { playCue } from "./sounds.js";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import BackgroundMusic from "./BackgroundMusic.jsx";
 import Login from "./Login.jsx";
 import Siswa from "./Siswa.jsx";
 import Guru from "./Guru.jsx";
@@ -17,7 +18,7 @@ function App() {
       if (!(event.target instanceof Element)) return;
       const kontrol = event.target.closest("button:not(:disabled), a, [role='button'], input[type='checkbox']:not(:disabled), summary");
       if (!kontrol) return;
-      if (kontrol.matches("[data-answer], .soal, .slot")) return;
+      if (kontrol.matches("[data-answer], .soal, .slot, .musik-latar")) return;
       if (kontrol.matches(".navigasi-siswa, .navigasi-guru")) playCue("navigate");
       else playCue("click");
     };
@@ -32,4 +33,7 @@ function App() {
     : <Siswa user={user} setUser={setUser} keluar={keluar} />;
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<>
+  <App />
+  <BackgroundMusic />
+</>);

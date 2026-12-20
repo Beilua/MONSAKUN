@@ -92,3 +92,5 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - Pastikan gambar latar dan karakter boleh dipakai sebelum dipublikasikan.
 
 Efek suara piksel oleh JDSherbert dari [Pixel Game Essentials SFX Pack](https://jdsherbert.itch.io/pixel-game-essentials-sfx-pack).
+
+Musik latar “Pineapple Under The Sea” oleh Pizza Doggy dari [Cozy Tunes](https://pizzadoggy.itch.io/cozy-tunes).
