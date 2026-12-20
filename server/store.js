@@ -35,6 +35,33 @@ function localLevels(active, allProgress) {
   return levels;
 }
 
+function rememberLocalAccess(db, user, recover = false) {
+  const active = db.questions.filter((q) => q.kelas === user.kelas && !q.archived);
+  const progress = db.progress.filter((row) => row.student_id === user.id);
+  const levels = [...localLevels(active, progress).values()].sort((a, b) => a.level - b.level);
+  let unlocked = user.unlocked_level ?? 0;
+  for (const level of levels) {
+    unlocked = Math.max(unlocked, level.level);
+    const completedBefore = recover && user.mascot_stars?.[level.level - 1] > 0;
+    if (level.done !== level.total && !completedBefore) break;
+  }
+  if (recover) {
+    for (const row of progress) {
+      if (row.started_at != null && [1, 2, 3, 4, 5].includes(row.snapshot?.level)
+          && row.snapshot.kelas === user.kelas) {
+        unlocked = Math.max(unlocked, row.snapshot.level);
+      }
+    }
+  }
+  user.unlocked_level = unlocked;
+}
+
+function rememberClassAccess(db, kelas) {
+  for (const user of db.users) {
+    if (user.role === "siswa" && user.kelas === kelas) rememberLocalAccess(db, user);
+  }
+}
+
 function creditLocalStars(db, user) {
   const active = db.questions.filter((q) => q.kelas === user.kelas && !q.archived);
   const progress = db.progress.filter((row) => row.student_id === user.id);
@@ -97,7 +124,7 @@ function cloudStore(url, key) {
   return {
     nama: "cloud (Supabase)",
     async ready() {
-      if (await rpc("monsakun_ready", { schema_version: 2 }) !== true) {
+      if (await rpc("monsakun_ready", { schema_version: 3 }) !== true) {
         throw new StoreUnavailable("Skema Supabase belum siap.");
       }
     },
@@ -261,6 +288,7 @@ function fileStore(path) {
       user.survey_base ??= db.progress.filter((row) => row.student_id === user.id && row.solved_at).length;
       user.survey_answers ??= {};
       creditLocalStars(db, user);
+      if (user.unlocked_level === undefined) rememberLocalAccess(db, user, true);
     }
     return db;
   };
@@ -309,8 +337,11 @@ function fileStore(path) {
       }
       const updated = { ...row, ...changes };
       checkUnique(table, db[table], updated);
+      const movesQuestion = table === "questions" && (updated.archived !== row.archived || updated.level !== row.level);
+      if (movesQuestion) rememberClassAccess(db, row.kelas);
       Object.assign(row, changes);
-      if (table === "questions" && (changes.archived !== undefined || changes.level !== undefined)) {
+      if (movesQuestion) {
+        rememberClassAccess(db, row.kelas);
         for (const student of db.users.filter((u) => u.role === "siswa" && u.kelas === row.kelas)) creditLocalStars(db, student);
       }
       return structuredClone(row);
@@ -333,6 +364,7 @@ function fileStore(path) {
       const levels = localLevels(active, allProgress);
       return structuredClone({
         levels: [...levels.values()], questions: selected, streak: hitungStreak(allProgress),
+        unlockedLevel: student?.unlocked_level ?? 0,
         solved: allProgress.filter((p) => p.solved_at).length,
         surveyBase: student?.survey_base, surveyAnswers: student?.survey_answers,
         progress: allProgress.filter((p) => p.question_id === questionId || ids.has(p.question_id)),
@@ -376,13 +408,17 @@ function fileStore(path) {
           counts.set(p.question_id, counts.get(p.question_id) + p.wrong);
         }
       }
-      return { rows: structuredClone(page.map((q) => ({ ...q, salah: counts.get(q.id) }))), more: rows.length > offset + limit };
+      const nextNumber = level ? (rows.at(-1)?.nomor ?? 0) + 1 : null;
+      return { rows: structuredClone(page.map((q) => ({ ...q, salah: counts.get(q.id) }))),
+        more: rows.length > offset + limit, nextNumber: nextNumber <= 2147483647 ? nextNumber : null };
     },
     async list(table, where = {}) {
       return structuredClone((await current())[table].filter(match(where)));
     },
     async save(table, rows) {
       await change((db) => {
+        const classes = new Set(table === "questions" ? rows.map((row) => row.kelas) : []);
+        for (const kelas of classes) rememberClassAccess(db, kelas);
         for (const row of rows) {
           if (table === "users" && row.role === "siswa") row.mascot_revision ??= 0;
           checkUnique(table, db[table], row);
@@ -394,6 +430,7 @@ function fileStore(path) {
             db[table][index] = row;
           }
         }
+        for (const kelas of classes) rememberClassAccess(db, kelas);
       });
     },
     updateUser: (where, changes) => update("users", where, changes),
@@ -440,7 +477,10 @@ function fileStore(path) {
           }
           db.progress[index] = { ...row, id: db.progress[index].id };
         }
-        if (row.solved_at) creditLocalStars(db, current);
+        if (row.solved_at) {
+          creditLocalStars(db, current);
+          rememberLocalAccess(db, current);
+        }
         current.progress_version = version;
         return true;
       });

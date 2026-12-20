@@ -215,6 +215,11 @@ declare
 begin
   select * into item from pg_catalog.jsonb_populate_record(null::public.progress, progress_row);
 
+  -- Let different students solve concurrently, while excluding changes to the question bank.
+  if item.solved_at is not null then
+    perform pg_catalog.pg_advisory_xact_lock_shared(76032, 1);
+  end if;
+
   select * into question from public.questions where id = item.question_id for share;
   if not found then
     return false;
@@ -357,6 +362,9 @@ $$;
 revoke all on function public.save_survey(text,text,text,uuid,text,jsonb) from public, anon, authenticated;
 grant execute on function public.save_survey(text,text,text,uuid,text,jsonb) to service_role;
 
+alter table public.users add column if not exists unlocked_level int not null default 0
+  check (unlocked_level between 0 and 5);
+
 create or replace function public.game_state(class_name text, student text, target_level int, target_question text)
 returns jsonb
 language sql stable
@@ -382,6 +390,7 @@ as $$
     'levels', coalesce((select jsonb_agg(l order by level) from levels l), '[]'),
     'questions', coalesce((select jsonb_agg(q) from selected q), '[]'),
     'solved', (select count(*) from public.progress p where p.student_id = student and p.solved_at is not null),
+    'unlockedLevel', (select unlocked_level from public.users where id = student),
     'surveyBase', (select survey_base from public.users where id = student),
     'surveyAnswers', (select survey_answers from public.users where id = student),
     'streak', (select count(*) from public.progress p
@@ -449,7 +458,9 @@ as $$
     from entries q left join wrong_counts w on w.question_id = q.id
   )
   select jsonb_build_object('rows', coalesce((select jsonb_agg(r order by level, nomor, id) from results r), '[]'),
-    'more', (select count(*) > page_size from page));
+    'more', (select count(*) > page_size from page),
+    'nextNumber', (select case when coalesce(max(nomor), 0) < 2147483647 then coalesce(max(nomor), 0)::bigint + 1 end
+      from public.questions where kelas = class_name and level = level_filter and not archived));
 $$;
 
 alter table public.users add column if not exists mascot text check (mascot in ('cat','chicken','hamster'));
@@ -471,10 +482,68 @@ returns void language sql set search_path = '' as $$
       left join levels l on l.level = n order by n)
     where u.id = student and exists (select 1 from levels l where l.stars > u.mascot_stars[l.level]);
 $$;
+-- Keep the highest level ever open. Only the one-time recovery uses older stars and snapshots.
+create or replace function public.remember_level_access(student text, class_name text, recover boolean)
+returns void language sql set search_path = '' as $$
+  with levels as (
+    select q.level, count(*) = count(p.solved_at) as complete
+    from public.questions q left join public.progress p on p.student_id = student
+      and p.question_id = q.id and p.solved_at is not null
+    where q.kelas = class_name and not q.archived group by q.level
+  ), reached as (
+    select min(l.level) filter (where not l.complete and not (recover and u.mascot_stars[l.level] > 0)) as first_incomplete,
+      max(l.level) as last_level
+    from levels l cross join public.users u where u.id = student
+  ), started as (
+    select max((snapshot->>'level')::int) as level from public.progress
+      where recover and student_id = student and started_at is not null
+        and snapshot->>'kelas' = class_name and snapshot->>'level' ~ '^[1-5]$'
+  ), target as (
+    select greatest(coalesce(first_incomplete, last_level, 0), coalesce(started.level, 0)) as level
+      from reached cross join started
+  )
+  update public.users u set unlocked_level = t.level from target t
+    where u.id = student and u.kelas = class_name and u.role = 'siswa' and u.unlocked_level < t.level;
+$$;
+
+-- Statement-level locking runs before row locks, in the same order as save_progress.
+create or replace function public.lock_question_bank()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(76032, 1);
+  return null;
+end $$;
+drop trigger if exists question_bank_lock on public.questions;
+create trigger question_bank_lock before insert or update or delete on public.questions
+  for each statement execute function public.lock_question_bank();
+
+create or replace function public.remember_before_question_change()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  class_name text;
+begin
+  if tg_op = 'UPDATE' and old.level = new.level and old.archived = new.archived then
+    return new;
+  end if;
+  if tg_op = 'DELETE' then
+    class_name := old.kelas;
+  else
+    class_name := new.kelas;
+  end if;
+  perform public.remember_level_access(id, kelas, false) from public.users
+    where kelas = class_name and role = 'siswa' order by id;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+drop trigger if exists remember_question_access on public.questions;
+create trigger remember_question_access before insert or update of archived,level or delete on public.questions
+  for each row execute function public.remember_before_question_change();
+
 create or replace function public.credit_completed_problem()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   perform public.credit_mascot_stars(new.student_id, (select kelas from public.users where id=new.student_id));
+  perform public.remember_level_access(new.student_id, (select kelas from public.users where id=new.student_id), false);
   return new;
 end $$;
 drop trigger if exists mascot_problem_credit on public.progress;
@@ -484,7 +553,8 @@ create trigger mascot_problem_credit after insert or update of solved_at on publ
 create or replace function public.credit_changed_level()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  perform public.credit_mascot_stars(id, kelas) from public.users where kelas = new.kelas and role = 'siswa';
+  perform public.credit_mascot_stars(id, kelas) from public.users where kelas = new.kelas and role = 'siswa' order by id;
+  perform public.remember_level_access(id, kelas, false) from public.users where kelas = new.kelas and role = 'siswa' order by id;
   return new;
 end $$;
 drop trigger if exists mascot_level_credit on public.questions;
@@ -492,6 +562,11 @@ create trigger mascot_level_credit after update of archived,level on public.ques
   when (old.archived <> new.archived or old.level <> new.level) execute function public.credit_changed_level();
 
 select public.credit_mascot_stars(id, kelas) from public.users where role='siswa';
+select public.remember_level_access(id, kelas, true) from public.users where role='siswa' and unlocked_level=0;
+revoke all on function public.remember_level_access(text,text,boolean), public.lock_question_bank(),
+  public.remember_before_question_change() from public, anon, authenticated;
+grant execute on function public.remember_level_access(text,text,boolean), public.lock_question_bank(),
+  public.remember_before_question_change() to service_role;
 revoke all on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
   from public, anon, authenticated;
 grant execute on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
@@ -503,7 +578,7 @@ as $$ select true; $$;
 
 create or replace function public.monsakun_ready(schema_version int)
 returns boolean language sql stable set search_path = ''
-as $$ select schema_version = 2; $$;
+as $$ select schema_version in (2, 3); $$;
 
 revoke all on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
   public.question_stats(text,int,int,int), public.monsakun_ready(), public.monsakun_ready(int) from public, anon, authenticated;

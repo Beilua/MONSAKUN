@@ -69,8 +69,8 @@ export function adminRoutes(route, store) {
     const level = url.searchParams.has("level") ? bilangan(url.searchParams.get("level")) : null;
     wajib(level === null || (Number.isInteger(level) && level >= 1 && level <= 5), "Level tidak valid.");
     const { offset, limit } = halaman(url);
-    const { rows, more } = await store.questionStats(user.kelas, level, offset, limit);
-    return { questions: rows, more };
+    const { rows, more, nextNumber } = await store.questionStats(user.kelas, level, offset, limit);
+    return { questions: rows, more, nextNumber };
   });
   route("POST", "/api/admin/questions", "guru", async ({ user, body }) => {
     const q = { id: randomUUID(), kelas: user.kelas, archived: false, ...await bacaSoal(body, user.kelas) };

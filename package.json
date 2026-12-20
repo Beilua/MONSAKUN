@@ -9,6 +9,7 @@
     "build": "node build.mjs",
     "prestart": "npm run build",
     "start": "node server/index.js",
+    "reset:admin": "node server/reset-admin.js",
     "check:supabase": "node server/check-supabase.js",
     "test": "node test/api.test.mjs"
   },

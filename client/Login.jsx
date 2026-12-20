@@ -75,7 +75,7 @@ function FormLogin({ aktif, onSuccess }) {
       <Isian label="Kata sandi" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
       <div className="baris">
         <label><input type="checkbox" checked={ingat} onChange={(e) => setIngat(e.target.checked)} /> Ingat saya</label>
-        <button type="button" className="link" onClick={() => setError("Minta guru untuk mengatur ulang kata sandimu.")}>Lupa kata sandi?</button>
+        <button type="button" className="link" onClick={() => setError(role === "guru" ? "Hubungi pengelola MONSAKUN untuk mengatur ulang kata sandi guru." : "Minta guru untuk mengatur ulang kata sandimu.")}>Lupa kata sandi?</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="masuk" disabled={loading}>{loading ? "Memeriksa..." : "Masuk"}</button>

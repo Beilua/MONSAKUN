@@ -226,6 +226,7 @@ try {
   assert.deepEqual((await call("/levels")).companion, { id: "hamster", revision: 2, switches: earned - 1 });
   assert.equal((await call("/me")).user.karakter, 4);
 
+  const veteranCookie = cookie;
   const reg = (o) => call("/auth/register", "POST", { nama: "Sari Dewi", password: "rahasia1", ...o });
   assert.equal((await reg({ nama: "guru" })).status, 409);
   assert.equal((await reg({ password: "123" })).status, 400);
@@ -270,6 +271,12 @@ try {
   const created = await Promise.all([call("/admin/questions", "POST", payload), call("/admin/questions", "POST", payload)]);
   assert.deepEqual(created.map((x) => x.status).sort(), [200, 409]);
   const baru = created.find((x) => x.status === 200).question;
+  const levelOneBank = await call("/admin/questions?level=1&page=1&limit=1");
+  assert.equal(levelOneBank.nextNumber, 12);
+  assert.equal((await call("/levels/2/questions", "GET", undefined, veteranCookie)).status, 200);
+  assert.equal((await call("/levels/2/questions", "GET", undefined, afterReset)).status, 403);
+  const veteranLevels = (await call("/levels", "GET", undefined, veteranCookie)).levels;
+  assert.deepEqual([veteranLevels[0].done, veteranLevels[0].total, veteranLevels[1].terbuka], [10, 11, true]);
   const gamePath = `/questions/${baru.id}`;
   const adminPath = `/admin/questions/${baru.id}`;
   assert.equal((await call(gamePath + "/start", "POST", {}, afterReset)).status, 200);

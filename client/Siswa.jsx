@@ -433,7 +433,7 @@ const pixels = {
   survei: "M1 1h10v7H5l-3 3V8H1zM3 3v1h6V3zM3 5v1h4V5z",
   keluar: "M0 0h6v2H2v8h4v2H0zM4 5h4V3h1v1h1v1h1v2h-1v1H9v1H8V7H4z",
 };
-function Ikon({ nama }) {
+export function Ikon({ nama }) {
   return <svg className="ikon-menu" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
     <path fill="currentColor" fillRule="evenodd" d={pixels[nama]}/>
   </svg>;

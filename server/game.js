@@ -32,11 +32,11 @@ export function gameRoutes(route, store) {
     throw new Err(409, "Progres berubah. Coba lagi.");
   }
 
-  function rekapLevel(levels) {
+  function rekapLevel(levels, unlockedLevel = 0) {
     let terbuka = true;
     return levels.sort((a, b) => a.level - b.level).map(({ base, ...level }) => {
       const complete = level.done === level.total;
-      const result = { ...level, terbuka, bintang: levelStars({ ...level, base }) };
+      const result = { ...level, terbuka: terbuka || level.level <= unlockedLevel, bintang: levelStars({ ...level, base }) };
       terbuka = terbuka && complete;
       return result;
     });
@@ -56,7 +56,7 @@ export function gameRoutes(route, store) {
     wajib(q && q.kelas === user.kelas, "Soal tidak ditemukan.", 404);
     if (!previous?.solved_at) checkSurvey(state);
     if (!previous && live) {
-      const level = rekapLevel(levels).find((l) => l.level === live.level);
+      const level = rekapLevel(levels, state.unlockedLevel).find((l) => l.level === live.level);
       wajib(level?.terbuka, "Level ini masih terkunci.", 403);
     }
     const p = previous ?? {
@@ -134,7 +134,7 @@ export function gameRoutes(route, store) {
 
   route("GET", "/api/levels", "siswa", async ({ user }) => {
     const state = await store.gameState(user);
-    return { levels: rekapLevel(state.levels), companion: companionState(user), survey: surveyStatus(state) };
+    return { levels: rekapLevel(state.levels, state.unlockedLevel), companion: companionState(user), survey: surveyStatus(state) };
   });
   route("GET", "/api/surveys", "siswa", async ({ user }) => surveyStatus(await store.gameState(user)));
   route("POST", "/api/surveys/:id", "siswa", async ({ user, params, body }) =>
@@ -173,7 +173,7 @@ export function gameRoutes(route, store) {
     wajib(Number.isInteger(requested) && requested >= 1 && requested <= 5, "Level tidak ditemukan.", 404);
     const state = await store.gameState(user, requested);
     const { levels, questions, progress } = state;
-    const level = rekapLevel(levels).find((l) => l.level === requested);
+    const level = rekapLevel(levels, state.unlockedLevel).find((l) => l.level === requested);
     wajib(level, "Level tidak ditemukan.", 404);
     wajib(level.terbuka, "Level ini masih terkunci.", 403);
     const recent = new Map(progress.map((p) => [p.question_id, p]));

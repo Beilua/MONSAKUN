@@ -20,6 +20,9 @@ Untuk mencoba dengan akun contoh, atur `LOCAL_DEMO=1` dan gunakan file data baru
 
 Jika data lama masih memakai sandi guru demo, atur `ADMIN_USER` sesuai akun lama dan isi `ADMIN_PASSWORD` baru. Startup akan mengganti sandi lama dan pengguna harus masuk kembali.
 
+Untuk mengganti kata sandi akun guru yang sudah ada, jalankan `npm run reset:admin` langsung dari terminal. Pastikan username, kelas, dan penyimpanan yang ditampilkan sesuai. Masukkan kata sandi baru dua kali pada prompt tersembunyi. Untuk penyimpanan file lokal, hentikan server sebelum reset dan mulai ulang sesudahnya.
+
+
 Satu proses dapat membuka setiap file data lokal. Jika proses berhenti paksa dan meninggalkan file `.lock`, periksa PID di dalamnya. Hapus file kunci hanya setelah memastikan proses pemilik sudah berhenti.
 
 Setelah mengubah file di folder client/, jalankan lagi `npm run build`.
