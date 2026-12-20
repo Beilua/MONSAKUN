@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion, { Sprite } from "./Companion.jsx";
+import StudentSurvey from "./StudentSurvey.jsx";
 import { RewardChest } from "./StudentRewards.jsx";
 import { RUANG, castleArt, castleHeight, castleRoomBounds, gambarKarakter } from "./tema.js";
 
@@ -16,6 +17,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const [hasil, setHasil] = useState(null);
   const [detik, setDetik] = useState(0);
   const [error, setError] = useState("");
+  const [survey, setSurvey] = useState(null);
   const [sibuk, setSibuk] = useState(false);
   const [drop, setDrop] = useState(null);
   const [seret, setSeret] = useState(null);
@@ -30,6 +32,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     setSoal(null); reset();
     api(`/levels/${level}/questions`).then((d) => {
       setSoal(d.questions);
+      setSurvey(d.survey ?? null);
       const i = d.questions.findIndex((q) => !q.selesai);
       setNo(i < 0 ? 0 : i);
     }).catch((e) => setError(e.message));
@@ -61,16 +64,20 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   // Waktu soal mulai dihitung begitu soal terbuka.
   useEffect(() => {
-    if (!q || intro) return undefined;
+    if (!q || intro || (survey && !status?.selesai)) return undefined;
     let aktif = true;
     api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
       if (!aktif) return;
       if (r.question) setSoal((items) => items.map((item) => item.id === q.id ? r.question : item));
       setStatus(r); setDetik(r.detik);
       if (r.tersusun) setSusunan(r.susunan);
-    }).catch((e) => setError(e.message));
+    }).catch((e) => {
+      if (!aktif) return;
+      if (e.survey) setSurvey(e.survey);
+      else setError(e.message);
+    });
     return () => { aktif = false; };
-  }, [q?.id, intro]);
+  }, [q?.id, intro, Boolean(survey && !status?.selesai)]);
 
   useEffect(() => {
     if (!status || status.selesai) return undefined;
@@ -82,6 +89,16 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   useEffect(() => {
     if (questionReady) document.querySelector(".question-heading")?.focus();
   }, [questionReady, q?.id]);
+
+  function surveySaved(next) {
+    setSurvey(next.required);
+    if (!next.required && status?.selesai) {
+      requestAnimationFrame(() => document.querySelector(".game-next button")?.focus());
+    }
+  }
+
+  const surveyCard = survey && <StudentSurvey key={survey.id} survey={survey} companion={companion} onSubmit={surveySaved} />;
+  if (survey && !status?.selesai) return <main className="game">{surveyCard}</main>;
 
   if (!soal) {
     return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
@@ -162,8 +179,12 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       else if (!status.tersusun) playCue("arranged");
       else playCue(belum < 0 ? "complete" : "correct");
       setStatus((s) => ({ ...s, tersusun: r.tersusun, selesai: r.selesai, salah: r.salah, hasil: r.hasil }));
+      if (r.survey) setSurvey(r.survey);
       if (r.selesai) setSoal((s) => s.map((x) => (x.id === q.id ? { ...x, selesai: true } : x)));
-    } catch (err) { setError(err.message); }
+    } catch (err) {
+      if (err.survey) setSurvey(err.survey);
+      else setError(err.message);
+    }
     setSibuk(false);
   }
   const ke = (i) => { window.scrollTo(0,0); reset(); setNo(i); };
@@ -272,7 +293,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
               )}
-              <div className="baris">
+              {surveyCard || <div className="baris game-next">
                 {!terakhir && <button className="utama" onClick={() => ke(no + 1)}>Soal berikutnya</button>}
                 {terakhir && belum >= 0 && <button className="utama" onClick={() => ke(belum)}>Kerjakan soal yang terlewat</button>}
                 {terakhir && belum < 0 && (
@@ -280,7 +301,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                     {adaLanjut ? `Lanjut ke Level ${level + 1}` : "Selesai"}
                   </button>
                 )}
-              </div>
+              </div>}
             </>
           )}
         </section>

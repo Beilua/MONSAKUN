@@ -1,6 +1,7 @@
 import { PETS, levelStars, companionState } from "../shared/companions.js";
 import { randomUUID } from "node:crypto";
 import { hitungPoin, isianBenar, SYARAT_STREAK } from "./nilai.js";
+import { checkSurvey, surveyStatus } from "./surveys.js";
 import { Err, bilangan, halaman, teks, wajib } from "./request.js";
 
 const urutSoal = (a, b) => a.level - b.level || a.nomor - b.nomor;
@@ -47,11 +48,13 @@ export function gameRoutes(route, store) {
   }
 
   async function ambilSoal(user, questionId) {
-    const { levels, questions, progress, streak } = await store.gameState(user, null, questionId);
+    const state = await store.gameState(user, null, questionId);
+    const { levels, questions, progress, streak } = state;
     const live = questions[0];
     const previous = progress.find((row) => row.question_id === questionId);
     const q = previous?.snapshot ?? live;
     wajib(q && q.kelas === user.kelas, "Soal tidak ditemukan.", 404);
+    if (!previous?.solved_at) checkSurvey(state);
     if (!previous && live) {
       const level = rekapLevel(levels).find((l) => l.level === live.level);
       wajib(level?.terbuka, "Level ini masih terkunci.", 403);
@@ -86,7 +89,8 @@ export function gameRoutes(route, store) {
   // Dua tahap: (1) cek susunan kartu, (2) cek isian __. Salah di tahap mana pun dihitung.
   async function jawab(user, questionId, body) {
     const { q, p, streak } = await ambilSoal(user, questionId);
-    if (p.solved_at) return { benar: true, selesai: true, tersusun: true, poin: 0, salah: p.wrong, hasil: q.jawaban, pesan: "Soal ini sudah selesai." };
+    if (p.solved_at) return { benar: true, selesai: true, tersusun: true, poin: 0, salah: p.wrong, hasil: q.jawaban, pesan: "Soal ini sudah selesai.",
+      survey: surveyStatus(await store.gameState(user)).required };
     wajib(p.started_at, "Mulai soal terlebih dahulu.", 409);
     wajib(!("susunan" in body && "isian" in body), "Kirim susunan atau isian saja.");
     if ("susunan" in body) {
@@ -124,13 +128,30 @@ export function gameRoutes(route, store) {
     return {
       benar: true, tersusun: true, selesai: true, salah: p.wrong, ...rincian,
       streak: p.wrong ? 0 : streak + 1, hasil: q.jawaban, pesan: "Tepat!",
+      survey: surveyStatus(await store.gameState(user)).required,
     };
   }
 
   route("GET", "/api/levels", "siswa", async ({ user }) => {
-    const { levels } = await store.gameState(user);
-    return { levels: rekapLevel(levels), companion: companionState(user) };
+    const state = await store.gameState(user);
+    return { levels: rekapLevel(state.levels), companion: companionState(user), survey: surveyStatus(state) };
   });
+  route("GET", "/api/surveys", "siswa", async ({ user }) => surveyStatus(await store.gameState(user)));
+  route("POST", "/api/surveys/:id", "siswa", async ({ user, params, body }) =>
+    ubahProgres(user, async (current) => {
+      const state = await store.gameState(current);
+      const id = params[0];
+      const status = surveyStatus(state);
+      if (Object.hasOwn(state.surveyAnswers ?? {}, id)) return status;
+      const question = [status.required, status.early].find((survey) => survey?.id === id);
+      wajib(question, "Survei ini belum tersedia.", 409);
+      wajib(Number.isInteger(body.answer) && body.answer >= 0 && body.answer < question.options.length,
+        "Pilih satu jawaban.");
+      const response = { answer: body.answer };
+      if (id === "final" && state.solved % 5 === 0) response.milestone = String(state.solved);
+      if (!await store.saveSurvey(current, id, response)) throw new ProgressChanged();
+      return surveyStatus(await store.gameState(current));
+    }));
   route("PUT", "/api/companion", "siswa", async ({ user, body }) => {
     wajib(PETS.some((pet) => pet.id === body.id) && Number.isSafeInteger(body.revision)
       && body.revision >= 0, "Pilihan teman tidak valid.");
@@ -150,12 +171,13 @@ export function gameRoutes(route, store) {
   route("GET", "/api/levels/:id/questions", "siswa", async ({ user, params }) => {
     const requested = bilangan(params[0]);
     wajib(Number.isInteger(requested) && requested >= 1 && requested <= 5, "Level tidak ditemukan.", 404);
-    const { levels, questions, progress } = await store.gameState(user, requested);
+    const state = await store.gameState(user, requested);
+    const { levels, questions, progress } = state;
     const level = rekapLevel(levels).find((l) => l.level === requested);
     wajib(level, "Level tidak ditemukan.", 404);
     wajib(level.terbuka, "Level ini masih terkunci.", 403);
     const recent = new Map(progress.map((p) => [p.question_id, p]));
-    return { questions: questions.sort(urutSoal).map((q) => {
+    return { survey: surveyStatus(state).required, questions: questions.sort(urutSoal).map((q) => {
       const p = recent.get(q.id);
       return soalPublik(p?.snapshot ?? q, p?.solved_at);
     }) };

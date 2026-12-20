@@ -19,7 +19,7 @@ function kataSandi(value, kosong = false) {
     "Kata sandi harus 6 sampai 256 karakter.");
   return value;
 }
-export const publik = ({ password, progress_version, ...u }) => u;
+export const publik = ({ password, progress_version, survey_base, survey_answers, ...u }) => u;
 
 export async function bacaSiswa(store, body, kelas, lama) {
   const username = teks(body.username, 30, "NIS"), nama = teks(body.nama, 80, "Nama");

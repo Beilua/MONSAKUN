@@ -152,6 +152,11 @@ try {
   const lv1 = (await call("/levels/1/questions")).questions;
   assert.ok(!["solutions", "jawaban", "terima"].some((k) => k in lv1[0]), "kunci bocor");
 
+  assert.equal((await call("/surveys")).early.id, "early");
+  assert.equal((await call("/surveys/5", "POST", { answer: 1 })).status, 409);
+  assert.equal((await call("/surveys/early", "POST", { answer: 1 })).earlyAnswered, true);
+  assert.equal((await call("/admin/surveys")).status, 403);
+
   // semua 50 soal dikerjakan sampai selesai
   let total = 0;
   for (const [n, q] of bank.entries()) {
@@ -178,6 +183,25 @@ try {
     if (n === 1) assert.equal(r.poin, 110);
     if (n === 4) assert.equal(r.poin, 132);
     total += r.poin;
+    if ((n + 1) % 5 === 0) {
+      const checkpoint = n === 49 ? "final" : String(n + 1);
+      assert.equal(r.survey.id, checkpoint);
+      assert.equal((await call("/surveys")).required.id, checkpoint);
+      if (bank[n + 1]) {
+        const next = `/questions/${bank[n + 1].id}`;
+        const blocked = await call(next + "/start", "POST", {});
+        assert.equal(blocked.status, 409);
+        assert.equal(blocked.survey.id, checkpoint);
+        assert.equal((await call(next + "/answer", "POST", { isian: "1" })).status, 409);
+      }
+      assert.equal((await answer()).poin, 0);
+      assert.equal((await call(`/surveys/${checkpoint}`, "POST", { answer: -1 })).status, 400);
+      const retries = await Promise.all([1, 1].map((answer) =>
+        call(`/surveys/${checkpoint}`, "POST", { answer })));
+      assert.ok(retries.every((result) => result.status === 200 && result.required === null));
+    } else {
+      assert.equal(r.survey, null);
+    }
     if (n === 18) {
       const board = await call("/leaderboard");
       assert.equal(board.ranking[0].saya, true);
@@ -221,6 +245,11 @@ try {
   const beforeReset = cookie;
   assert.equal((await masuk("guru", "guru", "guru123")).status, 200);
   const teacherCookie = cookie;
+  const { surveys } = await call("/admin/surveys");
+  assert.equal(surveys.length, 11);
+  assert.equal(surveys.find((survey) => survey.id === "5").counts[1], 1);
+  assert.equal(surveys.find((survey) => survey.id === "final").counts[1], 1);
+  assert.ok(surveys.every((survey) => survey.counts.reduce((sum, count) => sum + count, 0) === 1));
   assert.equal((await call(`/admin/students/${r.user.id}`, "PUT", {
     username: "Sari Dewi", nama: "Sari Dewi", password: "sandi-baru",
   })).status, 200);
@@ -356,6 +385,7 @@ try {
       const login = await api("/auth/login", "POST", { id: "guru-b", role: "guru", password: "guru123" });
       const teacher = login.headers.get("set-cookie").split(";")[0];
       assert.deepEqual((await (await api("/admin/students", "GET", undefined, teacher)).json()).students, []);
+      assert.deepEqual((await (await api("/admin/surveys", "GET", undefined, teacher)).json()).surveys, []);
       assert.deepEqual((await (await api("/admin/questions", "GET", undefined, teacher)).json()).questions, []);
       const student = { username: "luar", nama: "Luar", password: "siswa-baru" };
       assert.equal((await api("/admin/students", "POST", { ...student, kelas: "4A" }, teacher)).status, 403);

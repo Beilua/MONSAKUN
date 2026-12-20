@@ -329,6 +329,34 @@ $$;
 revoke all on function public.prune_rate_limits() from public, anon, authenticated;
 grant execute on function public.prune_rate_limits() to service_role;
 
+alter table public.users add column if not exists survey_base int;
+alter table public.users add column if not exists survey_answers jsonb not null default '{}';
+update public.users u set survey_base = (
+  select count(*) from public.progress p where p.student_id = u.id and p.solved_at is not null
+) where u.survey_base is null;
+alter table public.users alter column survey_base set default 0;
+alter table public.users alter column survey_base set not null;
+
+create or replace function public.save_survey(
+  student text, expected_class text, expected_password text, expected_version uuid,
+  checkpoint text, response jsonb
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  update public.users
+    set survey_answers = survey_answers || jsonb_build_object(checkpoint, response)
+    where id = student and role = 'siswa' and kelas = expected_class and password = expected_password
+      and progress_version is not distinct from expected_version and not (survey_answers ? checkpoint);
+  return found;
+end;
+$$;
+revoke all on function public.save_survey(text,text,text,uuid,text,jsonb) from public, anon, authenticated;
+grant execute on function public.save_survey(text,text,text,uuid,text,jsonb) to service_role;
+
 create or replace function public.game_state(class_name text, student text, target_level int, target_question text)
 returns jsonb
 language sql stable
@@ -353,6 +381,9 @@ as $$
   select jsonb_build_object(
     'levels', coalesce((select jsonb_agg(l order by level) from levels l), '[]'),
     'questions', coalesce((select jsonb_agg(q) from selected q), '[]'),
+    'solved', (select count(*) from public.progress p where p.student_id = student and p.solved_at is not null),
+    'surveyBase', (select survey_base from public.users where id = student),
+    'surveyAnswers', (select survey_answers from public.users where id = student),
     'streak', (select count(*) from public.progress p
       where p.student_id = student and p.solved_at is not null and
         (not exists (select 1 from last_wrong) or
@@ -470,10 +501,14 @@ create or replace function public.monsakun_ready()
 returns boolean language sql stable set search_path = ''
 as $$ select true; $$;
 
+create or replace function public.monsakun_ready(schema_version int)
+returns boolean language sql stable set search_path = ''
+as $$ select schema_version = 2; $$;
+
 revoke all on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
-  public.question_stats(text,int,int,int), public.monsakun_ready() from public, anon, authenticated;
+  public.question_stats(text,int,int,int), public.monsakun_ready(), public.monsakun_ready(int) from public, anon, authenticated;
 grant execute on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
-  public.question_stats(text,int,int,int), public.monsakun_ready() to service_role;
+  public.question_stats(text,int,int,int), public.monsakun_ready(), public.monsakun_ready(int) to service_role;
 
 -- Periksa penulisan baru tanpa menolak baris lama yang dibuat oleh validasi versi sebelumnya.
 do $$

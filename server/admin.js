@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { bacaSiswa, publik } from "./accounts.js";
+import { surveyQuestion } from "./surveys.js";
 import { aturanIsianValid } from "./nilai.js";
 import { bilangan, halaman, teks, wajib } from "./request.js";
 
@@ -25,6 +26,21 @@ export function adminRoutes(route, store) {
     return { level, nomor, topik: teks(body.topik ?? "", 80, "Topik"), model, jawaban, terima, cards, solutions };
   }
 
+  route("GET", "/api/admin/surveys", "guru", async ({ user }) => {
+    const students = await store.list("users", { role: "siswa", kelas: user.kelas });
+    const results = new Map();
+    for (const student of students) {
+      for (const [id, response] of Object.entries(student.survey_answers ?? {})) {
+        const survey = surveyQuestion(id);
+        const answer = response?.answer;
+        if (!survey || !Number.isInteger(answer) || !survey.options[answer]) continue;
+        if (!results.has(id)) results.set(id, { ...survey, counts: survey.options.map(() => 0) });
+        results.get(id).counts[answer]++;
+      }
+    }
+    return { surveys: [...results.values()].sort((a, b) =>
+      a.id.localeCompare(b.id, "id", { numeric: true })) };
+  });
   route("GET", "/api/admin/students", "guru", async ({ user, url }) => {
     const search = teks(url.searchParams.get("search") || "", 80, "Pencarian").toLowerCase();
     const { rows, more } = await store.studentStats(user.kelas, { ...halaman(url), search });

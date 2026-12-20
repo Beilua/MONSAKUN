@@ -11,6 +11,6 @@ export async function api(path, method = "GET", body) {
     throw new Error("Tidak bisa terhubung ke server.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || "Terjadi kesalahan."), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || "Terjadi kesalahan."), { status: res.status, survey: data.survey });
   return data;
 }

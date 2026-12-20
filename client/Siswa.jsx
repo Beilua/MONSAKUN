@@ -4,19 +4,21 @@ import { api } from "./api.js";
 import Companion from "./Companion.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
+import StudentSurvey from "./StudentSurvey.jsx";
 import { useStudentPlay } from "./StudentPlay.jsx";
 import { Wardrobe } from "./StudentRewards.jsx";
 import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
 import { BATAS_DETIK, BONUS_WAKTU } from "../shared/scoring.js";
 
-const PAGE_ART = { biodata: "candle", ringkasan: "books", misi: "moon", koleksi: "pumpkin", skor: "moon", peta: "candle", catatan: "books" };
+const PAGE_ART = { biodata: "candle", ringkasan: "books", misi: "moon", koleksi: "pumpkin", skor: "moon", peta: "candle", catatan: "books", survei: "books" };
 
 const MENU = [
   ["beranda", "Beranda", "Siap melanjutkan petualangan?"], ["biodata", "Biodata", "Lengkapi datamu dan pilih karakter."],
   ["ringkasan", "Ringkasan", "Rekap bintang, level, dan skormu."], ["misi", "Misi", "Selesaikan tantangan satu per satu."],
   ["koleksi", "Koleksi", "Benda yang sudah kamu kumpulkan."], ["skor", "Papan Skor", "Peringkat berdasarkan nilai rata-rata."],
   ["peta", "Peta Level", "Pilih ruangan yang sudah terbuka."], ["catatan", "Catatan", "Panduan bermain."],
+  ["survei", "Survei", "Bagikan pengalamanmu bermain."],
 ];
 
 const primary = ["beranda", "peta", "koleksi", "biodata"];
@@ -48,7 +50,7 @@ function Sidebar({ page, buka, logout }) {
         <Ikon nama="lainnya"/>Lainnya
       </button>
       <div id="submenu" hidden={!more}>
-        {["ringkasan", "misi", "skor", "catatan"].map(link)}
+        {["ringkasan", "misi", "skor", "catatan", "survei"].map(link)}
         <button onClick={logout}><Ikon nama="keluar"/>Keluar</button>
       </div>
       <div className="tips"><b>Tips hari ini</b>Baca model matematikanya dulu, baru pilih kartu.</div>
@@ -61,6 +63,7 @@ export default function Siswa({ user, setUser, keluar }) {
   const [tour, setTour] = useState(() => saved.tour ? null : 0);
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
+  const [survey, setSurvey] = useState(null);
   const [ranking, setRanking] = useState([]);
   const [saya, setSaya] = useState(null);
   const [rankingPage, setRankingPage] = useState(1);
@@ -87,7 +90,7 @@ export default function Siswa({ user, setUser, keluar }) {
     Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
       .then(([a, b]) => {
         if (request !== refresh.current) return;
-        setPetState(a.companion); setLevels(a.levels); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
+        setPetState(a.companion); setLevels(a.levels); setSurvey(a.survey); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
       })
       .catch((e) => {
         if (request === refresh.current) e.status === 401 ? keluar() : setError(e.message);
@@ -117,6 +120,7 @@ export default function Siswa({ user, setUser, keluar }) {
   }
 
   function startLevel(level) {
+    if (survey?.required) return buka("survei");
     closeTour(false);
     setMain(level);
   }
@@ -279,6 +283,12 @@ export default function Siswa({ user, setUser, keluar }) {
             <Castle levels={levels} pet={companion} start={startLevel} touring={tour !== null} />
           )}
 
+          {page === "survei" && ((survey?.required || survey?.early) ?
+            <StudentSurvey key={(survey.required ?? survey.early).id} survey={survey.required ?? survey.early}
+              companion={companion} onSubmit={(next) => { ++refresh.current; setSurvey(next); }} /> :
+            <section className="kartu survey-card" role="status">
+              {!survey ? error || "Memuat survei…" : survey.earlyAnswered ? "Terima kasih sudah berbagi pengalamanmu!" : "Belum ada survei yang perlu diisi."}
+            </section>)}
           {page === "catatan" && <Tutorial karakter={user.karakter} replayTour={() => {
             setTour(0);
             setPage("beranda");
@@ -430,6 +440,7 @@ const pixels = {
   misi: "M1 0h2v1h7v2H9v1h1v2H3v6H1z",
   skor: "M2 0h8v1h2v4h-2v1H8v1H7v2h2v2H3V9h2V7H4V6H2V5H0V1h2zM1 2v2h1V2zM10 2v2h1V2z",
   catatan: "M0 1h4v1h1v9H4v-1H0zM7 2h1V1h4v9H8v1H7z",
+  survei: "M1 1h10v7H5l-3 3V8H1zM3 3v1h6V3zM3 5v1h4V5z",
   keluar: "M0 0h6v2H2v8h4v2H0zM4 5h4V3h1v1h1v1h1v2h-1v1H9v1H8V7H4z",
 };
 function Ikon({ nama }) {

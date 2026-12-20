@@ -9,6 +9,7 @@ export default function Guru({ user, keluar }) {
   const [tab, setTab] = useState("siswa");
   const [students, setStudents] = useState([]);
   const [questions, setQuestions] = useState([]);
+  const [surveys, setSurveys] = useState(null);
   const [cari, setCari] = useState("");
   const [level, setLevel] = useState(1);
   const [studentPage, setStudentPage] = useState(1);
@@ -44,8 +45,19 @@ export default function Guru({ user, keluar }) {
       setLoadedQuestionLevel(level);
     } catch (error) { if (request === questionRequest.current) gagal(error); }
   }, [level, questionPage]);
-  useEffect(() => { if (tab !== "soal") muatSiswa(); }, [muatSiswa, tab]);
+  useEffect(() => { if (tab === "siswa" || tab === "skor") muatSiswa(); }, [muatSiswa, tab]);
   useEffect(() => { if (tab === "soal") muatSoal(); }, [muatSoal, tab]);
+
+  useEffect(() => {
+    if (tab !== "survei") return;
+    let active = true;
+    api("/admin/surveys").then((result) => {
+      if (active) setSurveys(result.surveys);
+    }).catch((error) => {
+      if (active) gagal(error);
+    });
+    return () => { active = false; };
+  }, [tab]);
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const input = (k, label, extra = {}) => <label className="field">{label}<input value={form[k] ?? ""} onChange={ubah(k)} {...extra} /></label>;
@@ -98,7 +110,7 @@ export default function Guru({ user, keluar }) {
     <div className="dasbor">
       <nav className="sisi" aria-label="Menu guru">
         <div className="papan"><small>Ruang</small><b>Guru</b><small>Monsakun</small></div>
-        {[["siswa", "Data Siswa"], ["soal", "Bank Soal"], ["skor", "Peringkat"]].map(([k, l]) => (
+        {[["siswa", "Data Siswa"], ["soal", "Bank Soal"], ["skor", "Peringkat"], ["survei", "Hasil Survei"]].map(([k, l]) => (
           <button key={k} className="navigasi-guru" aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); setForm(null); setPesan(""); setCari(""); setStudentPage(1); }}>{l}</button>
         ))}
         <button onClick={() => setKonfirmasiKeluar(true)}>Keluar</button>
@@ -175,6 +187,20 @@ export default function Guru({ user, keluar }) {
             </section>
           )}
 
+          {tab === "survei" && (
+            <section className="kartu">
+              <h2>Hasil Survei Kelas {user.kelas}</h2>
+              {!surveys && !pesan && <p>Memuat hasil survei…</p>}
+              {surveys?.length === 0 && <p>Belum ada jawaban.</p>}
+              {surveys?.map((survey) => (
+                <section key={survey.id}>
+                  <h3>{survey.id === "early" ? "Sebelum 5 soal" : survey.id === "final" ? "Akhir petualangan" : `${survey.id} soal selesai`}</h3>
+                  <p>{survey.question} · {survey.counts.reduce((sum, count) => sum + count, 0)} jawaban</p>
+                  <ul>{survey.options.map((option, index) => <li key={option}>{option} — {survey.counts[index]}</li>)}</ul>
+                </section>
+              ))}
+            </section>
+          )}
           {tab === "skor" && <>
             <Podium ranking={students} firstPage={studentPage === 1} />
             <Pagination page={studentPage} more={studentMore} change={setStudentPage} />

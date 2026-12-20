@@ -97,7 +97,7 @@ function cloudStore(url, key) {
   return {
     nama: "cloud (Supabase)",
     async ready() {
-      if (await rpc("monsakun_ready") !== true) {
+      if (await rpc("monsakun_ready", { schema_version: 2 }) !== true) {
         throw new StoreUnavailable("Skema Supabase belum siap.");
       }
     },
@@ -111,6 +111,10 @@ function cloudStore(url, key) {
     }),
     questionStats: (kelas, level, offset, limit) => rpc("question_stats", {
       class_name: kelas, level_filter: level ?? null, page_offset: offset, page_size: limit,
+    }),
+    saveSurvey: (user, id, response) => rpc("save_survey", {
+      student: user.id, expected_class: user.kelas, expected_password: user.password,
+      expected_version: user.progress_version ?? null, checkpoint: id, response,
     }),
     async exists(table) {
       const rows = await call(`${table}?select=id&limit=1`);
@@ -254,6 +258,8 @@ function fileStore(path) {
     validasiDataLokal(db);
     for (const user of db.users.filter((u) => u.role === "siswa")) {
       user.mascot_revision ??= 0;
+      user.survey_base ??= db.progress.filter((row) => row.student_id === user.id && row.solved_at).length;
+      user.survey_answers ??= {};
       creditLocalStars(db, user);
     }
     return db;
@@ -323,9 +329,12 @@ function fileStore(path) {
       const selected = active.filter((q) => q.id === questionId || q.level === level);
       const ids = new Set(selected.map((q) => q.id));
       const allProgress = db.progress.filter((p) => p.student_id === user.id);
+      const student = db.users.find((row) => row.id === user.id);
       const levels = localLevels(active, allProgress);
       return structuredClone({
         levels: [...levels.values()], questions: selected, streak: hitungStreak(allProgress),
+        solved: allProgress.filter((p) => p.solved_at).length,
+        surveyBase: student?.survey_base, surveyAnswers: student?.survey_answers,
         progress: allProgress.filter((p) => p.question_id === questionId || ids.has(p.question_id)),
       });
     },
@@ -379,7 +388,7 @@ function fileStore(path) {
           checkUnique(table, db[table], row);
           const index = db[table].findIndex((existing) => existing.id === row.id);
           if (index < 0) {
-            db[table].push(row);
+            db[table].push(table === "users" && row.role === "siswa" ? { survey_base: 0, survey_answers: {}, ...row } : row);
           }
           else {
             db[table][index] = row;
@@ -395,8 +404,19 @@ function fileStore(path) {
         if (db.users.some(match({ id: user.id })) || db.sessions.some(match({ id: session.id }))) {
           throw new StoreConflict("23505");
         }
-        db.users.push({ ...user, mascot_revision: 0 });
+        db.users.push({ ...user, mascot_revision: 0, survey_base: 0, survey_answers: {} });
         db.sessions.push({ ...session, user_id: user.id });
+      });
+    },
+    async saveSurvey(user, id, response) {
+      return change((db) => {
+        const student = db.users.find(match({ id: user.id, role: "siswa", kelas: user.kelas, password: user.password }));
+        if (!student || (student.progress_version ?? null) !== (user.progress_version ?? null)
+            || Object.hasOwn(student.survey_answers ?? {}, id)) {
+          return false;
+        }
+        student.survey_answers = { ...student.survey_answers, [id]: response };
+        return true;
       });
     },
     async saveProgress(user, row, version) {

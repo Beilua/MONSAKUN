@@ -84,7 +84,7 @@ async function kirimError(res, error) {
       res.setHeader("Retry-After", e.retryAfter);
     }
     res.writeHead(e instanceof Err ? e.status : 500, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ error: e instanceof Err ? e.message : "Server bermasalah." }));
+    res.end(JSON.stringify({ error: e instanceof Err ? e.message : "Server bermasalah.", survey: e.survey }));
   }
 }
 

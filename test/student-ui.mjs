@@ -28,12 +28,6 @@ try {
     };
     await post("auth/register",{nama:({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width],password:"rahasia1"});
     const bank = buatSoal().slice(0,10);
-    for (const q of bank.slice(0,9)) {
-      const path = "questions/"+q.id;
-      await post(path+"/start");
-      await post(path+"/answer",{susunan:q.solutions[0]});
-      assert.ok((await post(path+"/answer",{isian:q.terima[0]})).selesai);
-    }
     const el = selector=>page.locator(selector);
     const click = name=>page.getByRole("button",{name,exact:true}).click();
     async function check(screen) {
@@ -75,6 +69,24 @@ try {
     await check("home");
     await click("Lainnya");
     await check("menu");
+    await click("Survei");
+    const earlySurvey = el(".survey-card");
+    await earlySurvey.getByText("Apa yang paling bikin kamu sulit lanjut?").waitFor();
+    assert.equal(await earlySurvey.locator("legend").count(),1);
+    await earlySurvey.locator("label").first().click();
+    if (process.env.SHOTS && width === 390) {
+      await earlySurvey.screenshot({path:join(process.env.SHOTS,"390-survei-opsional.png")});
+    }
+    await click("Kirim jawaban");
+    await earlySurvey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+    for (const q of bank.slice(0,9)) {
+      const path = "questions/"+q.id;
+      await post(path+"/start");
+      await post(path+"/answer",{susunan:q.solutions[0]});
+      const result = await post(path+"/answer",{isian:q.terima[0]});
+      assert.ok(result.selesai);
+      if (result.survey) await post("surveys/"+result.survey.id,{answer:3});
+    }
     await click("Peta");
     await el(".castle > img").evaluate(img => img.decode());
     assert.equal(await el(".floor").count(),5);
@@ -132,13 +144,37 @@ try {
       await check("success");
     }
     await check("result");
+    const survey = el(".survey-card");
+    await survey.waitFor();
+    assert.equal(await survey.locator("legend").count(), 1);
+    assert.equal(await page.getByRole("button",{name:"Lanjut ke Level 2"}).count(),0);
+    assert.equal(await survey.getByRole("button",{name:"Kirim jawaban"}).isDisabled(),true);
+    await survey.locator("label").nth(3).click();
+    if (process.env.SHOTS && [390,1280].includes(width)) {
+      await survey.screenshot({path:join(process.env.SHOTS,width+"-survei-wajib.png")});
+    }
+    if (width !== 768) {
+      await click("Kirim jawaban");
+      await page.getByRole("button",{name:"Lanjut ke Level 2"}).waitFor();
+    }
     if (touch) {
       assert.equal(await el(".reward-confetti").isVisible(),false);
     } else {
       await click("Buka peti Level 1");
       await page.getByText("Pita Merah tersimpan di Koleksi.").waitFor();
     }
-    await click("Kembali ke peta");
+    if (width === 768) {
+      await page.reload();
+      await click("Lainnya");
+      await click("Survei");
+      await survey.getByText("10 soal selesai! Jawab satu pertanyaan untuk lanjut.").waitFor();
+      await survey.locator("label").nth(3).click();
+      await click("Kirim jawaban");
+      await survey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+      await click("Peta");
+    } else {
+      await click("Kembali ke peta");
+    }
     await el('.floor[data-locked=false]').nth(1).waitFor();
     await el(".floor").first().click();
     await el(".welcome").waitFor();
