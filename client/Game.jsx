@@ -169,7 +169,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     e?.preventDefault();
     if (sibuk) return;
     if (!status.tersusun && !lengkap) return setError("Isi semua kotak dulu.");
-    if (status.tersusun && !isian.trim()) return setError("Isi jawabanmu dulu.");
+    if (status.tersusun && !isian.trim()) return setError(q.pilihan ? "Pilih jawabanmu dulu." : "Isi jawabanmu dulu.");
     setSibuk(true); setError("");
     try {
       const r = await api(`/questions/${q.id}/answer`, "POST", status.tersusun ? { isian } : { susunan: isiSlot });
@@ -260,9 +260,20 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               )}
               {status.tersusun && !status.selesai && (
                 <form className="baris" onSubmit={periksa}>
-                  <label className="field">Isi bagian yang kosong (__)
+                  {q.pilihan ? (
+                    <fieldset className="answer-options">
+                      <legend>Pilih jawaban untuk bagian yang kosong (__)</legend>
+                      {q.pilihan.map((pilihan) => (
+                        <label key={pilihan}>
+                          <input type="radio" name="pilihan" value={pilihan} checked={isian === pilihan}
+                            onChange={() => setIsian(pilihan)} disabled={sibuk} />
+                          {pilihan}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : <label className="field">Isi bagian yang kosong (__)
                     <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
-                  </label>
+                  </label>}
                   <button data-answer className="utama" disabled={sibuk}>Periksa jawaban</button>
                 </form>
               )}
@@ -289,6 +300,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               {belum < 0 && (terakhir || hasil?.poin > 0) &&
                 <Celebration level={level} pet={companion} earned={Boolean(hasil?.poin)}/>}
               <p>{babakGoblin && terakhir ? "Goblin menyingkir!" : babakGoblin ? "Serangan tepat!" : "Soal berhasil!"} Jawaban: <b>{status.hasil}</b></p>
+              {!hasil && q.umpan_balik && <p className="benar">{q.umpan_balik}</p>}
               {hasil?.dasar && (
                 <p>({hasil.dasar} + bonus waktu {hasil.waktu}) × bobot {hasil.bobot} × streak {hasil.pengali} = <b>{hasil.poin} poin</b>. Beruntun: {hasil.streak}</p>
               )}

@@ -150,13 +150,15 @@ try {
     await click("Periksa susunan");
     await el(".success-pop").waitFor({state:"attached"});
     assert.equal(await el(".success-pop").isVisible(),!touch);
-    await el(".game input").fill("99");
+    await page.getByRole("radio", { name: q.pilihan.find((choice) => choice !== q.jawaban), exact: true }).check();
+    await check("choices");
     await click("Periksa jawaban");
     await el(".retry").waitFor();
     assert.equal(await el(".success-pop").count(),0);
     await click("Coba lagi");
-    await el(".game input").fill(q.terima[0]);
+    await page.getByRole("radio", { name: q.jawaban, exact: true }).check();
     await click("Periksa jawaban");
+    await page.getByText(q.umpan_balik, { exact: true }).waitFor();
     await el(".celebration strong").waitFor();
     await el(".success-pop.solved").waitFor({state:"attached"});
     if (!touch) {
@@ -235,6 +237,24 @@ try {
       } finally {
         await returning.close();
       }
+    }
+    if (width === 390) {
+      const allQuestions = buatSoal();
+      for (const q of allQuestions.slice(10, 40)) {
+        const path = "questions/" + q.id;
+        await post(path + "/start");
+        await post(path + "/answer", { susunan: q.solutions[1] });
+        const result = await post(path + "/answer", { isian: q.terima[0] });
+        if (result.survey) await post("surveys/" + result.survey.id, { answer: 0 });
+      }
+      await click("Peta");
+      await el(".floor").nth(4).click();
+      await click("Mulai soal");
+      const q = allQuestions[40];
+      await page.getByRole("button", { name: q.cards[0], exact: true }).waitFor();
+      assert.equal(await el(".game button.soal").count(), 5);
+      assert.equal(await el(".game .slot").count(), 3);
+      await check("level5");
     }
     console.log(width,"passed");
     await page.close();

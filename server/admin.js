@@ -80,6 +80,11 @@ export function adminRoutes(route, store) {
   route("PUT", "/api/admin/questions/:id", "guru", async ({ user, body, params }) => {
     const where = { id: params[0], kelas: user.kelas, archived: false };
     const changes = await bacaSoal(body, user.kelas, params[0]);
+    const [previous] = await store.list("questions", where);
+    if (previous?.pilihan && (previous.jawaban !== changes.jawaban || previous.model !== changes.model
+        || JSON.stringify(previous.cards) !== JSON.stringify(changes.cards))) {
+      Object.assign(changes, { pilihan: null, umpan_balik: null });
+    }
     const q = await store.updateQuestion(where, changes);
     wajib(q, "Soal tidak ditemukan.", 404);
     return { question: q };

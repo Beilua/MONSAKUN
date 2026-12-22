@@ -44,7 +44,8 @@ export function gameRoutes(route, store) {
 
   function soalPublik(q, selesai) {
     return { id: q.id, nomor: q.nomor, topik: q.topik, model: q.model, cards: q.cards,
-      slot: q.solutions[0].length, selesai: Boolean(selesai) };
+      slot: q.solutions[0].length, selesai: Boolean(selesai), pilihan: q.pilihan,
+      umpan_balik: selesai ? q.umpan_balik : undefined };
   }
 
   async function ambilSoal(user, questionId) {
@@ -115,7 +116,8 @@ export function gameRoutes(route, store) {
     wajib(p.arranged, "Susun kartu terlebih dahulu.", 409);
     const isian = teks(body.isian ?? "", 60, "Isian");
     wajib(isian, "Isi jawabanmu dulu.");
-    if (!isianBenar(isian, q.terima)) {
+    const tepat = q.pilihan ? isian === q.jawaban : isianBenar(isian, q.terima);
+    if (!tepat) {
       p.wrong += 1;
       await simpanProgres(user, p);
       return { benar: false, tersusun: true, selesai: false, salah: p.wrong, pesan: "Isiannya belum tepat. Coba hitung lagi." };
@@ -127,7 +129,7 @@ export function gameRoutes(route, store) {
     await simpanProgres(user, p);
     return {
       benar: true, tersusun: true, selesai: true, salah: p.wrong, ...rincian,
-      streak: p.wrong ? 0 : streak + 1, hasil: q.jawaban, pesan: "Tepat!",
+      streak: p.wrong ? 0 : streak + 1, hasil: q.jawaban, pesan: q.umpan_balik ?? "Tepat!",
       survey: surveyStatus(await store.gameState(user)).required,
     };
   }

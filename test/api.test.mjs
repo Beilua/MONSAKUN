@@ -27,7 +27,9 @@ assert.equal(bank.length, 50);
 for (let l = 1; l <= 5; l++) assert.equal(bank.filter((q) => q.level === l).length, 10);
 for (const q of bank) {
   assert.equal(new Set(q.cards).size, q.cards.length, q.id + " kartu kembar");
-  assert.equal(q.cards.length, q.solutions[0].length + 2, q.id);
+  assert.ok(q.cards.length <= 7, q.id);
+  assert.ok(new Set(q.solutions.map(route => [...route].sort().join())).size >= 2, q.id);
+  assert.ok(new Set(q.solutions.flat()).size < q.cards.length, q.id);
 }
 assert.equal(hitungPoin({ salah: 0, detik: 30, streakSebelumnya: 3, level: 3 }).poin, 198);
 assert.deepEqual([0, 1, 2, 3, 7].map((salah) => hitungPoin({ salah, detik: 99, streakSebelumnya: 0, level: 1 }).poin), [100, 80, 60, 40, 40]);
@@ -170,13 +172,18 @@ try {
   let total = 0;
   for (const [n, q] of bank.entries()) {
     const url = `/questions/${q.id}`;
-    assert.equal((await call(url + "/start", "POST", {})).status, 200, q.id);
+    const started = await call(url + "/start", "POST", {});
+    assert.equal(started.status, 200, q.id);
+    assert.deepEqual(started.question.pilihan, q.pilihan);
+    assert.equal(started.question.umpan_balik, undefined);
     if (n === 0) {
       assert.equal((await call(url + "/answer", "POST", { isian: "1/4" })).status, 409);
-      const salah = await call(url + "/answer", "POST", { susunan: [...q.solutions[0]].reverse() });
+      const salah = await call(url + "/answer", "POST", { susunan: [q.cards.findIndex((_, i) => !q.solutions.flat().includes(i)), ...q.solutions[0].slice(1)] });
       assert.equal(salah.salah, 1);
     }
-    assert.equal((await call(url + "/answer", "POST", { susunan: q.solutions.at(-1) })).tersusun, true, q.id);
+    for (const susunan of q.solutions) {
+      assert.equal((await call(url + "/answer", "POST", { susunan })).tersusun, true, q.id);
+    }
     const answer = () => call(url + "/answer", "POST", { isian: contoh(q.terima[0]) });
     let r;
     if (n === 0) {
@@ -188,6 +195,7 @@ try {
       r = await answer();
     }
     assert.equal(r.selesai, true, q.id);
+    assert.equal(r.pesan, q.umpan_balik);
     if (n === 0) assert.equal(r.poin, 80);
     if (n === 1) assert.equal(r.poin, 110);
     if (n === 4) assert.equal(r.poin, 132);

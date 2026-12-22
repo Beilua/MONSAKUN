@@ -50,6 +50,8 @@ create index if not exists sessions_expires_idx on public.sessions (expires_at);
 
 alter table public.users add column if not exists progress_version uuid;
 
+alter table public.questions add column if not exists pilihan jsonb;
+alter table public.questions add column if not exists umpan_balik text;
 alter table public.questions add column if not exists archived boolean not null default false;
 alter table public.progress add column if not exists snapshot jsonb;
 

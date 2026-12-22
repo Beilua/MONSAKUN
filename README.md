@@ -57,8 +57,8 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 - Gunakan `GET /readyz` untuk probe readiness. `GET /healthz` menandakan proses HTTP hidup. Saat penyimpanan cloud belum siap, API merespons `503` dan server mencoba lagi dengan jeda bertahap hingga 15 detik. Pembersihan sesi berjalan di latar belakang.
 
 ## Aturan permainan
-- 5 level x 10 soal (dari spreadsheet bank soal pecahan). Level terbuka setelah level sebelumnya tuntas.
-- Tiap soal: susun kartu (3 atau 4 slot), lalu isi bagian __.
+- 5 level × 10 soal dari Bank Soal Matematika Kelas 4, dengan dua level lembar kerja digabung ke setiap level permainan. Level terbuka setelah level sebelumnya tuntas.
+- Soal bank: susun tiga kartu, pilih satu dari tiga jawaban untuk bagian __, lalu baca umpan balik setelah benar. Soal yang tidak punya pilihan tetap memakai isian teks.
 - Poin dasar 100 / 80 / 60 / 40 sesuai percobaan. Salah susunan maupun salah isian dihitung.
 - +10 bila benar pada percobaan pertama di bawah 45 detik (waktu dicatat server sejak bertemu goblin).
 - x1,2 bila 3 soal sebelumnya beruntun benar pada percobaan pertama.
@@ -101,3 +101,20 @@ Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `sup
 Efek suara piksel oleh JDSherbert dari [Pixel Game Essentials SFX Pack](https://jdsherbert.itch.io/pixel-game-essentials-sfx-pack).
 
 Musik latar “Pineapple Under The Sea” oleh Pizza Doggy dari [Cozy Tunes](https://pizzadoggy.itch.io/cozy-tunes).
+
+
+### Memperbarui bank soal kelas
+
+Instalasi baru langsung memakai bank terbaru. Untuk kelas yang sudah ada, jalankan pratinjau dengan konfigurasi penyimpanan kelas tersebut.
+
+```sh
+npm run upgrade:questions -- 4A
+```
+
+Untuk Supabase, jalankan [supabase.sql](supabase.sql), lalu [supabase-upgrade-questions.sql](supabase-upgrade-questions.sql), sebelum melakukan pratinjau atau penerapan. Untuk penyimpanan file lokal, hentikan server sebentar sebelum menerapkan perubahan agar perintah dapat mengambil kunci file.
+
+```sh
+npm run upgrade:questions -- 4A --apply
+```
+
+Perintah memperbarui soal bawaan aktif yang masih sama persis dengan versi awal. Soal yang pernah diedit, diarsipkan, atau tidak bisa dikenali tetap tersedia sesuai statusnya. Siswa melanjutkan soal yang sudah mulai atau selesai menggunakan kartu asli dan mempertahankan nilai mereka.

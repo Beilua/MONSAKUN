@@ -147,6 +147,9 @@ function cloudStore(url, key) {
       const rows = await call(`${table}?select=id&limit=1`);
       return rows.length > 0;
     },
+    upgradeQuestionBank: (kelas, revisions, apply) => rpc("upgrade_question_bank", {
+      class_name: kelas, revisions, apply_changes: apply,
+    }),
     async seedQuestions(rows) {
       await call("questions", {
         method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
@@ -349,6 +352,28 @@ function fileStore(path) {
   }
   const adapter = {
     nama: `file lokal (${path})`,
+    async upgradeQuestionBank(kelas, revisions, apply) {
+      const report = (db) => revisions.map(({ previous, next }) => {
+        const { id } = next;
+        const question = db.questions.find((q) => q.kelas === kelas && q.id === id);
+        if (!question) return { id, status: "missing" };
+        if (question.archived) return { id, status: "archived" };
+        const { kelas: _kelas, archived: _archived, ...content } = question;
+        if (isDeepStrictEqual(content, next)) return { id, status: "current" };
+        if (content.pilihan == null) delete content.pilihan;
+        if (content.umpan_balik == null) delete content.umpan_balik;
+        if (!previous.some((version) => isDeepStrictEqual(content, version))) return { id, status: "edited" };
+        if (apply) Object.assign(question, next);
+        return { id, status: apply ? "updated" : "ready" };
+      });
+      if (!apply) return report(await current());
+      let rows;
+      await change((db) => {
+        rows = report(db);
+        return rows.some(({ status }) => status === "updated");
+      });
+      return rows;
+    },
     acquire,
     release,
     async exists(table) {

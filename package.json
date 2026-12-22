@@ -11,7 +11,8 @@
     "start": "node server/index.js",
     "reset:admin": "node server/reset-admin.js",
     "check:supabase": "node server/check-supabase.js",
-    "test": "node test/api.test.mjs"
+    "test": "node test/api.test.mjs",
+    "upgrade:questions": "node server/upgrade-questions.js"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.1",

@@ -1,7 +1,9 @@
 export const RUANG = [
-  ["Aula Bulan Purnama", "Lambang dan pecahan senilai"], ["Ruang Lilin", "Menyederhanakan dan membandingkan"],
-  ["Menara Senja", "Membandingkan pecahan lanjutan"], ["Akar Kuno", "Mengurutkan, menjumlah, mengurang"],
-  ["Hutan Kabut", "Soal cerita dan penalaran"],
+  ["Aula Bulan Purnama", "Hitung, pola, dan pecahan dasar"],
+  ["Ruang Lilin", "Nilai tempat, pembagian, dan piktogram"],
+  ["Menara Senja", "Luas, kelipatan, desimal, dan diagram"],
+  ["Akar Kuno", "Faktor, volume, dan bangun datar"],
+  ["Hutan Kabut", "Soal dua langkah, persen, dan data"],
 ];
 export const KARAKTER = [["Ksatria", "ksatria"], ["Pembawa Obor", "obor"], ["Pemanah", "pemanah"], ["Petualang", "petualang"],
   ["Penyihir", "penyihir"], ["Penyihir Biru", "sage"], ["Kurcaci", "kurcaci"], ["Tetua", "tetua"]];
