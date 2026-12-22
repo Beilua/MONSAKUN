@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { Ikon, Pagination, Podium } from "./Siswa.jsx";
+import TeacherSurveyResults from "./TeacherSurveyResults.jsx";
 
 const SISWA_KOSONG = { username: "", nama: "", password: "" };
 import TeacherProblem from "./TeacherProblem.jsx";
@@ -210,17 +211,7 @@ export default function Guru({ user, keluar }) {
           )}
 
           {tab === "survei" && (
-            <section className="kartu">
-              {!surveys && !pesan && <p>Memuat hasil survei…</p>}
-              {surveys?.length === 0 && <p>Belum ada jawaban.</p>}
-              {surveys?.map((survey) => (
-                <section key={survey.id}>
-                  <h3>{survey.id === "early" ? "Sebelum 5 soal" : survey.id === "final" ? "Akhir petualangan" : `${survey.id} soal selesai`}</h3>
-                  <p>{survey.question} · {survey.counts.reduce((sum, count) => sum + count, 0)} jawaban</p>
-                  <ul>{survey.options.map((option, index) => <li key={option}>{option} — {survey.counts[index]}</li>)}</ul>
-                </section>
-              ))}
-            </section>
+            <TeacherSurveyResults surveys={surveys} error={pesan} />
           )}
           {tab === "skor" && <>
             <Podium ranking={students} firstPage={studentPage === 1} />
