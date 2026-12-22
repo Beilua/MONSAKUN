@@ -192,13 +192,13 @@ td ol { margin: 0; padding-left: 18px; }
 .contoh-kartu span { background: #fff1cc; color: #392817; border-radius: 4px; padding: 8px 4px; font-weight: bold; }
 .contoh-pecahan { gap: 12px; font-size: 30px; }
 .contoh-pecahan span { width: 54px; aspect-ratio: 1; border: 4px solid #76a876; border-radius: 50%; background: conic-gradient(#ec8273 25%, #f3dfb5 25%); }
-.latihan-semangka { border-top: 1px solid #ad916c; padding-top: 12px; display: grid; gap: 12px; }
-.latihan-semangka h3 { margin: 0; }
+.latihan-kelompok { border-top: 1px solid #ad916c; padding-top: 12px; display: grid; gap: 12px; }
+.latihan-kelompok h3 { margin: 0; }
 .susunan-latihan { margin: 0; padding-left: 2em; }
 .susunan-latihan li { padding: 5px; border-bottom: 1px dashed #ad916c; }
 .panduan button:focus-visible, .aksi-siswa button:focus-visible { outline: 3px solid #135d84; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .latihan-semangka { animation: layar-masuk .2s ease-out; }
+  .latihan-kelompok { animation: layar-masuk .2s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dasbor .konten, .dasbor button { animation: none; transition: none; }

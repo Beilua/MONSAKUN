@@ -184,7 +184,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
               {berikut && (
                 <section className="home-quest">
                   <div>
-                    <p className="home-label"><LibraryIcon name="lantern"/>Level {berikut.level} · Petualangan pecahan</p>
+                    <p className="home-label"><LibraryIcon name="lantern"/>Level {berikut.level} · Petualangan matematika</p>
                     <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
                     <progress className="quest-progress" aria-label="Progres level" value={berikut.done} max={berikut.total || 1} />
                     <p>{berikut.done} dari {berikut.total} soal selesai</p>
@@ -312,15 +312,14 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   );
 }
 
-// Contoh L1-1. Hanya soal latihan ini yang disertakan di klien.
 const KARTU_LATIHAN = [
-  "Sebuah semangka dipotong jadi 4 bagian, tapi ukurannya beda-beda.",
-  "Dina mengambil 4 bagian.",
-  "Bagian semangka yang diambil Dina bernilai pecahan __.",
-  "Sebuah semangka dipotong jadi 4 bagian sama besar.",
-  "Dina mengambil 1 bagian.",
+  "Hitung 3 + 4.",
+  "Ada 3 kotak. Tiap kotak berisi 4 pensil.",
+  "Jumlah semua pensil adalah __.",
+  "Hitung 4 + 4 + 4.",
+  "Hitung 3 × 4.",
 ];
-const URUTAN_LATIHAN = [3, 4, 2];
+const URUTAN_LATIHAN = [[1, 3, 2], [1, 4, 2]];
 
 function Tutorial({ karakter }) {
   const [latihan, setLatihan] = useState(false);
@@ -338,21 +337,21 @@ function Tutorial({ karakter }) {
           <h3>1. Lewati lima tahap</h3><p>Kerjakan dua soal di setiap tahap. Soal dimulai dari yang paling mudah dan makin menantang.</p>
         </li>
         <li>
-          <div className="contoh-kartu" aria-hidden="true"><span>4 bagian</span><span>Ambil 1</span><span>__</span></div>
+          <div className="contoh-kartu" aria-hidden="true"><span>3 kotak</span><span>4 pensil per kotak</span><span>__</span></div>
           <h3>2. Susun cerita</h3><p>Baca misi. Pilih kartu yang cocok secara berurutan, lalu tekan Periksa susunan. Goblin menunggu di tahap terakhir.</p>
         </li>
         <li>
-          <div className="contoh-pecahan" aria-hidden="true"><span />¼</div>
-          <h3>3. Isi pecahan</h3><p>Satu dari empat bagian sama besar ditulis 1/4. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
+          <div className="contoh-kartu" aria-hidden="true">{[1, 2, 3].map((i) => <span key={i}>●●●●</span>)}</div>
+          <h3>3. Isi jawaban</h3><p>Tiga kelompok berisi empat pensil menghasilkan 12 pensil. Jika dibagi rata ke tiga kotak, tiap kotak berisi empat pensil. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
         </li>
       </ol>
-      {latihan && <LatihanSemangka />}
+      {latihan && <LatihanKelompok />}
       {!latihan && <div className="baris"><button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button></div>}
     </section>
   );
 }
 
-function LatihanSemangka() {
+function LatihanKelompok() {
   const [susunan, setSusunan] = useState([]);
   const [tahap, setTahap] = useState("susun");
   const [isian, setIsian] = useState("");
@@ -364,31 +363,31 @@ function LatihanSemangka() {
   }
 
   function periksaSusunan() {
-    if (URUTAN_LATIHAN.some((kartu, i) => susunan[i] !== kartu)) {
-      setPesan("Coba lagi. Mulai dari semangka yang dipotong sama besar.");
+    if (!URUTAN_LATIHAN.some((urutan) => urutan.every((kartu, i) => susunan[i] === kartu))) {
+      setPesan("Coba lagi. Mulai dari cerita tiga kotak pensil.");
       return;
     }
     setTahap("isi");
-    setPesan("Susunan tepat! Berapa bagian yang diambil Dina?");
+    setPesan("Susunan tepat! Berapa jumlah pensilnya?");
   }
 
   function periksaJawaban(e) {
     e.preventDefault();
-    if (isian.replace(/\s/g, "") !== "1/4") {
-      setPesan("Coba lagi. Tulis banyaknya bagian yang diambil di atas banyaknya bagian seluruhnya.");
+    if (isian.trim() !== "12") {
+      setPesan("Coba lagi. Hitung empat pensil untuk setiap kotak.");
       return;
     }
     setTahap("selesai");
-    setPesan("Benar! Dina mengambil 1 dari 4 bagian sama besar.");
+    setPesan("Benar! Jumlahnya 12 pensil.");
   }
 
   return (
-    <section className="latihan-semangka">
-      <h3>Latihan semangka</h3>
-      <p>Susun cerita untuk pecahan 1/4. Latihan ini bebas poin.</p>
+    <section className="latihan-kelompok">
+      <h3>Latihan kotak pensil</h3>
+      <p>Susun cerita tentang tiga kotak pensil. Ada dua cara yang benar. Latihan ini bebas poin.</p>
       {tahap === "susun" && <p>Pilih tiga kartu. Ketuk kartu dalam susunan untuk melepasnya.</p>}
       <ol className="susunan-latihan">
-        {URUTAN_LATIHAN.map((_, i) => <li key={i}>
+        {URUTAN_LATIHAN[0].map((_, i) => <li key={i}>
           {susunan[i] === undefined ? "Pilih kartu…" : tahap === "susun" ?
             <button onClick={() => ubahSusunan(susunan.filter((_, posisi) => posisi !== i))}>{KARTU_LATIHAN[susunan[i]]}</button> :
             KARTU_LATIHAN[susunan[i]]}

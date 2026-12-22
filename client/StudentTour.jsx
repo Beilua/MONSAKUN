@@ -7,8 +7,8 @@ export const tourSteps = [
     text: "Pilih Kucing, Ayam, atau Hamster. Ketuk temanmu saat bermain untuk membuka petunjuk." },
   { page: "peta", target: ".castle .floor[aria-current=step]", title: "Jelajahi perpustakaan",
     text: "Pilih ruangan yang terbuka. Selesaikan soal untuk membuka ruangan berikutnya." },
-  { page: "beranda", target: ".home-quest .pixel-button", title: "Mulai latihan pecahan",
-    text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu isi pecahan yang kosong." },
+  { page: "beranda", target: ".home-quest .pixel-button", title: "Mulai latihan matematika",
+    text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu isi jawaban yang kosong." },
 ];
 
 export default function StudentTour({ step, pet, next, close }) {

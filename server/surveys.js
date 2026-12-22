@@ -5,7 +5,7 @@ const ease = ["Sangat sulit", "Agak sulit", "Biasa saja", "Mudah", "Sangat mudah
 const help = ["Tidak membantu", "Sedikit membantu", "Cukup membantu", "Sangat membantu", "Aku belum menggunakannya"];
 const improvements = ["Petunjuk cara bermain", "Cara menyusun kartu", "Petunjuk saat salah", "Tingkat kesulitan soal", "Tampilan permainan", "Sudah pas buatku"];
 const questions = {
-  early: ["Apa yang paling bikin kamu sulit lanjut?", ["Aku belum sempat bermain", "Aku bingung cara mulai", "Aku kesulitan menyusun kartu", "Pecahannya terasa sulit", "Ada masalah dengan tampilan atau tombol", "Aku masih ingin mencoba"]],
+  early: ["Apa yang paling bikin kamu sulit lanjut?", ["Aku belum sempat bermain", "Aku bingung cara mulai", "Aku kesulitan menyusun kartu", "Hitungannya terasa sulit", "Ada masalah dengan tampilan atau tombol", "Aku masih ingin mencoba"]],
   5: ["Seberapa seru bermain Monsakun sejauh ini?", enjoyment],
   10: ["Seberapa mudah kamu tahu apa yang perlu dilakukan di setiap soal?", ease],
   15: ["Seberapa mudah kamu menaruh kartu sesuai urutan yang kamu inginkan?", ease],

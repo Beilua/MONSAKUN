@@ -217,7 +217,18 @@ try {
       }
       if (label === "Catatan" && width === 390) {
         assert.equal(await page.getByRole("button", {name:"Ulangi tur"}).count(),0);
-        await page.getByRole("button", {name:"Coba latihan"}).waitFor();
+        await click("Coba latihan");
+        await check("tutorial");
+        for (const calculation of ["Hitung 4 + 4 + 4.", "Hitung 3 × 4."]) {
+          await click("Ada 3 kotak. Tiap kotak berisi 4 pensil.");
+          await click(calculation);
+          await click("Jumlah semua pensil adalah __.");
+          await click("Periksa susunan");
+          await el(".latihan-kelompok input").fill("12");
+          await click("Periksa jawaban");
+          await el(".latihan-kelompok [role=status]").getByText("Benar! Jumlahnya 12 pensil.").waitFor();
+          await click("Ulangi latihan");
+        }
       }
     }
     await page.reload();

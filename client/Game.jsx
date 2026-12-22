@@ -226,7 +226,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
           <div className="mission">
             <div className="puzzle">
               <strong className="model">{q.model}</strong>
-              {!status.tersusun && <p>Ketuk atau geser kartu sesuai urutan cerita.</p>}
+              {!status.tersusun && <p>Susun satu cerita yang benar. Ada lebih dari satu cara.</p>}
               {isiSlot.map((c, k) => (
                 <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
                   data-drop={drop?.slot === k}
