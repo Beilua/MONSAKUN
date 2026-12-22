@@ -224,7 +224,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
             {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
           </div>
           <div className="mission">
-            <div className="puzzle">
+            <div className="puzzle" data-assembled={status.tersusun}>
               <strong className="model">{q.model}</strong>
               {!status.tersusun && <p>Susun satu cerita yang benar. Ada lebih dari satu cara.</p>}
               {isiSlot.map((c, k) => (
@@ -259,7 +259,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                 </>
               )}
               {status.tersusun && !status.selesai && (
-                <form className="baris" onSubmit={periksa}>
+                <form className="answer-form" onSubmit={periksa}>
                   {q.pilihan ? (
                     <fieldset className="answer-options">
                       <legend>Pilih jawaban untuk bagian yang kosong (__)</legend>
@@ -267,7 +267,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                         <label key={pilihan}>
                           <input type="radio" name="pilihan" value={pilihan} checked={isian === pilihan}
                             onChange={() => setIsian(pilihan)} disabled={sibuk} />
-                          {pilihan}
+                          <span>{pilihan}</span>
                         </label>
                       ))}
                     </fieldset>

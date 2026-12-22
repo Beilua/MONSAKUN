@@ -408,3 +408,114 @@
 @media(prefers-reduced-motion:reduce) {
   .success-pop { display:none }
 }
+
+.puzzle[data-assembled=true] .model {
+  background:#fff0c6;
+  border-color:#99602f;
+  border-bottom-width:4px;
+  border-radius:4px;
+  box-shadow:inset 0 2px #fffbea;
+}
+
+.game .puzzle[data-assembled=true] .slot {
+  background:#fff8e6;
+  border-color:#ad7846;
+  border-bottom-width:4px;
+  border-radius:4px;
+  box-shadow:inset 0 2px #fffdf5;
+}
+
+.game .puzzle[data-assembled=true] .slot b {
+  background:#795031;
+  border-radius:2px;
+  box-shadow:inset 0 2px #9d6c43, 0 2px #4e2c1b;
+}
+
+.answer-form {
+  display:grid;
+  justify-items:start;
+  gap:14px;
+  padding:14px;
+  border:2px solid #ad7846;
+  border-bottom-width:5px;
+  border-radius:4px;
+  background:#fff4d8;
+}
+
+.answer-options {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+}
+
+.answer-options legend {
+  padding:0;
+  margin-bottom:8px;
+  font-weight:800;
+}
+
+.answer-options label {
+  position:relative;
+  display:grid;
+  min-width:64px;
+  max-width:100%;
+}
+
+.answer-options input {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+
+.answer-options span {
+  display:grid;
+  place-items:center;
+  min-height:52px;
+  padding:4px 14px;
+  border:2px solid #754523;
+  border-bottom-width:6px;
+  background:#fff0c6;
+  box-shadow:inset 0 2px #fffbea, inset -2px -2px #bc844b, 0 2px #754523;
+  color:#432610;
+  font-size:1.35rem;
+  font-weight:900;
+  overflow-wrap:anywhere;
+}
+
+@media (hover:hover) {
+  .answer-options input:enabled:hover + span { background:#fff7df }
+}
+
+.answer-options input:enabled:active + span,
+.answer-options input:checked + span {
+  border-top-width:5px;
+  border-bottom-width:3px;
+  background:#d7edaa;
+  border-color:#436331;
+  box-shadow:inset 0 2px #effacc, inset -2px -2px #9bb568, 0 1px #436331;
+}
+
+.answer-options input:focus-visible + span {
+  outline:3px solid #17658d;
+  outline-offset:2px;
+}
+
+.answer-options input:disabled { cursor:default }
+.answer-options input:disabled + span { opacity:.65 }
+
+@media (forced-colors:active) {
+  .answer-options input:checked + span { border-color:Highlight }
+}
+
+@media (max-width:480px) {
+  .answer-form > button { width:100% }
+}
