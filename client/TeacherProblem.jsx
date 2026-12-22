@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { aturanIsianValid } from "../server/nilai.js";
 import { api } from "./api.js";
+import AnswerChoices from "./AnswerChoices.jsx";
 
 const steps = ["Detail soal", "Kartu dan jawaban", "Pratinjau"];
 
@@ -18,6 +19,9 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
   const [cards, setCards] = useState(() => (initial.cards ?? ["", "", ""]).map((text, id) => ({ id, text })));
   const [solutions, setSolutions] = useState(initial.solutions ?? [[]]);
   const [answers, setAnswers] = useState(() => (initial.terima ?? [""]).map(readAnswer));
+  const [answerMode, setAnswerMode] = useState(initial.pilihan || !initial.id ? "choice" : "text");
+  const [choices, setChoices] = useState(() => initial.pilihan ?? ["", "", ""]);
+  const [correctChoice, setCorrectChoice] = useState(() => initial.pilihan?.indexOf(initial.jawaban) ?? -1);
   const [step, setStep] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,6 +29,9 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
   const heading = useRef(null);
   const nextCard = useRef(cards.length);
   const pendingNumber = useRef(0);
+  const multipleChoice = answerMode === "choice";
+  const choiceText = choices.map((choice) => choice.trim());
+  const correctAnswer = multipleChoice ? choiceText[correctChoice] ?? "" : form.jawaban.trim();
 
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => () => { pendingNumber.current++; }, []);
@@ -80,7 +87,7 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
       return;
     }
     const cardText = cards.map((card) => card.text.trim());
-    const accepted = answers.map(acceptedRule);
+    const accepted = multipleChoice ? [correctAnswer] : answers.map(acceptedRule);
     if (step === 1) {
       if (cardText.some((text) => !text) || new Set(cardText).size !== cardText.length) {
         setMessage("Isi semua kartu dengan kalimat yang berbeda.");
@@ -90,7 +97,15 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
         setMessage("Pilih minimal dua kartu untuk setiap susunan. Jumlah kartu harus sama pada semua susunan.");
         return;
       }
-      if (!form.jawaban.trim() || accepted.some((rule) => rule.length > 60 || !aturanIsianValid(rule))) {
+      if (multipleChoice && (choiceText.some((choice) => !choice) || new Set(choiceText).size !== 3)) {
+        setMessage("Isi tiga pilihan jawaban yang berbeda.");
+        return;
+      }
+      if (multipleChoice && correctChoice < 0) {
+        setMessage("Pilih satu jawaban yang benar.");
+        return;
+      }
+      if (!correctAnswer || accepted.some((rule) => rule.length > 60 || !aturanIsianValid(rule))) {
         setMessage("Isi jawaban yang ditampilkan dan periksa semua jawaban yang diterima. Batas pecahan harus berurutan dari kecil ke besar.");
         return;
       }
@@ -104,7 +119,8 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
     try {
       const result = await api(`/admin/questions${initial.id ? `/${initial.id}` : ""}`, initial.id ? "PUT" : "POST", {
         level: form.level, nomor: form.nomor, topik: form.topik, model: form.model,
-        jawaban: form.jawaban, terima: accepted, cards: cardText,
+        jawaban: correctAnswer, terima: accepted, cards: cardText,
+        pilihan: multipleChoice ? choiceText : null, umpan_balik: form.umpan_balik ?? "",
         solutions: solutions.map((order) => order.map((id) => cards.findIndex((card) => card.id === id))),
       });
       onSave(result.question, Boolean(initial.id));
@@ -180,7 +196,34 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
           </section>)}
           <button type="button" onClick={() => setSolutions([...solutions, []])}>+ Tambah susunan lain</button>
         </fieldset>
-        <fieldset>
+        <label className="field">Jenis jawaban
+          <select value={answerMode} onChange={(event) => { setAnswerMode(event.target.value); setMessage(""); }}>
+            <option value="choice">Pilihan ganda</option>
+            <option value="text">Isian teks</option>
+          </select>
+        </label>
+        {multipleChoice ? <fieldset>
+          <legend>Pilihan jawaban</legend>
+          <div className="grid">
+            {choices.map((choice, index) => <label className="field" key={index}>Pilihan {index + 1}
+              <input required maxLength={60} value={choice} onChange={(event) => {
+                setChoices(choices.map((text, i) => i === index ? event.target.value : text));
+                setMessage("");
+              }}/>
+            </label>)}
+          </div>
+          <label className="field">Jawaban benar
+            <select required value={correctChoice < 0 ? "" : correctChoice} onChange={(event) => {
+              setCorrectChoice(event.target.value === "" ? -1 : Number(event.target.value));
+              setMessage("");
+            }}>
+              <option value="">Pilih jawaban benar</option>
+              {choices.map((choice, index) => <option key={index} value={index}>
+                Pilihan {index + 1}{choice.trim() && ` · ${choice.trim()}`}
+              </option>)}
+            </select>
+          </label>
+        </fieldset> : <fieldset>
           <legend>Jawaban isian</legend>
           <label className="field">Jawaban yang ditampilkan
             <input value={form.jawaban} required maxLength={80} onChange={(event) => update("jawaban", event.target.value)}/>
@@ -210,7 +253,11 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
               onClick={() => setAnswers(answers.filter((_item, i) => i !== index))}>Hapus jawaban {index + 1}</button>}
           </div>)}
           <button type="button" onClick={() => setAnswers([...answers, readAnswer("")])}>+ Tambah jawaban lain</button>
-        </fieldset>
+        </fieldset>}
+        <label className="field">Umpan balik setelah jawaban benar (opsional)
+          <textarea rows={3} maxLength={500} value={form.umpan_balik ?? ""}
+            onChange={(event) => update("umpan_balik", event.target.value)}/>
+        </label>
       </>}
       {step === 2 && <>
         <div className="baris">
@@ -226,11 +273,13 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
             <b>{index + 1}</b> {previewAnswer ? cards.find((card) => card.id === id)?.text : "Taruh kartu di sini"}
           </div>)}
           {previewAnswer
-            ? <div className="baris">
-                <label className="field">Isi bagian yang kosong (__)
-                  <input readOnly tabIndex={-1} placeholder="contoh: 1/2"/>
-                </label>
-                <p>Jawaban yang ditampilkan · <strong>{form.jawaban}</strong></p>
+            ? <div className="answer-form">
+                {multipleChoice ? <AnswerChoices options={choiceText} value={correctAnswer} disabled />
+                  : <label className="field">Isi bagian yang kosong (__)
+                    <input readOnly tabIndex={-1} placeholder="contoh: 1/2"/>
+                  </label>}
+                <p>Jawaban benar · <strong>{correctAnswer}</strong></p>
+                {form.umpan_balik?.trim() && <p className="benar">{form.umpan_balik}</p>}
               </div>
             : <div className="deretan">{cards.map((card) => <span className="soal" key={card.id}>{card.text}</span>)}</div>}
         </div>

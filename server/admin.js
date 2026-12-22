@@ -11,8 +11,16 @@ export function adminRoutes(route, store) {
     wajib(Number.isInteger(nomor) && nomor >= 1 && nomor <= 2147483647, "Nomor soal tidak valid.");
     const model = teks(body.model, 220, "Misi"), jawaban = teks(body.jawaban, 80, "Jawaban");
     wajib(model && jawaban, "Misi dan jawaban wajib diisi.");
-    wajib(Array.isArray(body.terima) && body.terima.length, "Isi minimal satu jawaban yang diterima.");
-    const terima = body.terima.map((value) => teks(value, 60, "Isian yang diterima"));
+    let pilihan = null;
+    if (body.pilihan != null) {
+      wajib(Array.isArray(body.pilihan) && body.pilihan.length === 3, "Isi tepat tiga pilihan jawaban.");
+      pilihan = body.pilihan.map((value) => teks(value, 60, "Pilihan jawaban"));
+      wajib(pilihan.every(Boolean) && new Set(pilihan).size === 3, "Isi tiga pilihan jawaban yang berbeda.");
+      wajib(pilihan.includes(jawaban), "Pilih jawaban benar dari tiga pilihan.");
+    }
+    const allowed = pilihan ? [jawaban] : body.terima;
+    wajib(Array.isArray(allowed) && allowed.length, "Isi minimal satu jawaban yang diterima.");
+    const terima = allowed.map((value) => teks(value, 60, "Isian yang diterima"));
     wajib(terima.every(aturanIsianValid), "Isian yang diterima tidak valid.");
     wajib(Array.isArray(body.cards) && body.cards.length >= 3, "Minimal 3 kartu.");
     const cards = body.cards.map((value) => teks(value, 220, "Kartu"));
@@ -23,7 +31,11 @@ export function adminRoutes(route, store) {
       && s.every((i) => Number.isInteger(i) && i >= 0 && i < cards.length)), "Kunci susunan tidak valid.");
     const sama = await store.list("questions", { kelas, archived: false, level, nomor });
     wajib(sama.every((q) => q.id === id), "Nomor soal sudah dipakai di level ini.", 409);
-    return { level, nomor, topik: teks(body.topik ?? "", 80, "Topik"), model, jawaban, terima, cards, solutions };
+    return {
+      level, nomor, topik: teks(body.topik ?? "", 80, "Topik"), model, jawaban, terima, cards, solutions,
+      ...("pilihan" in body ? { pilihan } : {}),
+      ...("umpan_balik" in body ? { umpan_balik: teks(body.umpan_balik ?? "", 500, "Umpan balik") || null } : {}),
+    };
   }
 
   route("GET", "/api/admin/surveys", "guru", async ({ user }) => {
@@ -80,10 +92,13 @@ export function adminRoutes(route, store) {
   route("PUT", "/api/admin/questions/:id", "guru", async ({ user, body, params }) => {
     const where = { id: params[0], kelas: user.kelas, archived: false };
     const changes = await bacaSoal(body, user.kelas, params[0]);
-    const [previous] = await store.list("questions", where);
-    if (previous?.pilihan && (previous.jawaban !== changes.jawaban || previous.model !== changes.model
-        || JSON.stringify(previous.cards) !== JSON.stringify(changes.cards))) {
-      Object.assign(changes, { pilihan: null, umpan_balik: null });
+    if (!("pilihan" in changes)) {
+      const [previous] = await store.list("questions", where);
+      if (previous?.pilihan && (previous.jawaban !== changes.jawaban || previous.model !== changes.model
+          || JSON.stringify(previous.cards) !== JSON.stringify(changes.cards))) {
+        changes.pilihan = null;
+        if (!("umpan_balik" in changes)) changes.umpan_balik = null;
+      }
     }
     const q = await store.updateQuestion(where, changes);
     wajib(q, "Soal tidak ditemukan.", 404);

@@ -310,6 +310,37 @@ try {
   assert.deepEqual((await call("/leaderboard", "GET", undefined, afterReset)).me, beforeArchive);
   assert.equal((await call(gamePath + "/start", "POST", {}, afterReset)).hasil, "2");
   assert.ok(!(await call("/levels/1/questions", "GET", undefined, afterReset)).questions.some((q) => q.id === baru.id));
+
+  const pilihan = { ...payload, pilihan: ["2", "3", "4"], umpan_balik: "Dua adalah jawaban awal." };
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, pilihan: ["2", "3"] })).status, 400);
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, pilihan: ["2", " 2 ", "4"] })).status, 400);
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, jawaban: "5" })).status, 400);
+  const multiple = await call("/admin/questions", "POST", pilihan);
+  assert.equal(multiple.status, 200);
+  const multipleGame = `/questions/${multiple.question.id}`;
+  const multipleAdmin = `/admin/questions/${multiple.question.id}`;
+  assert.deepEqual((await call(multipleGame + "/start", "POST", {}, afterReset)).question.pilihan, pilihan.pilihan);
+  const edited = { ...pilihan, pilihan: ["7", "8", "9"], jawaban: "8", umpan_balik: "Delapan adalah jawaban baru." };
+  const saved = await call(multipleAdmin, "PUT", edited);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.question.terima, ["8"]);
+  assert.equal((await call(multipleGame + "/answer", "POST", { susunan: [0, 1, 2] }, afterReset)).tersusun, true);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "2" }, afterReset)).pesan, pilihan.umpan_balik);
+  assert.equal((await masuk("siswa", "000124", "rahasia1")).status, 200);
+  const choiceStudentCookie = cookie;
+  cookie = teacherCookie;
+  const startedEdited = await call(multipleGame + "/start", "POST", {}, choiceStudentCookie);
+  assert.deepEqual(startedEdited.question.pilihan, edited.pilihan);
+  assert.equal(startedEdited.question.umpan_balik, undefined);
+  assert.equal((await call(multipleGame + "/answer", "POST", { susunan: [0, 1, 2] }, choiceStudentCookie)).tersusun, true);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "7" }, choiceStudentCookie)).benar, false);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "8" }, choiceStudentCookie)).pesan, edited.umpan_balik);
+  const cleared = await call(multipleAdmin, "PUT", { ...payload, pilihan: null, umpan_balik: "" });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.question.pilihan, null);
+  assert.equal(cleared.question.umpan_balik, null);
+  assert.equal((await call(multipleAdmin, "DELETE")).status, 200);
+
   assert.equal((await call(`/admin/students/${s[0].id}`, "DELETE")).status, 200);
   assert.equal((await call(first + "/start", "POST", {}, afterReset)).status, 200);
   assert.equal((await call(`/admin/students/${r.user.id}`, "DELETE")).status, 200);
