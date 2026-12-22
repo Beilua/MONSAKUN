@@ -8,7 +8,7 @@ export const tourSteps = [
   { page: "peta", target: ".castle .floor[aria-current=step]", title: "Jelajahi perpustakaan",
     text: "Pilih ruangan yang terbuka. Selesaikan soal untuk membuka ruangan berikutnya." },
   { page: "beranda", target: ".home-quest .pixel-button", title: "Mulai latihan matematika",
-    text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu isi jawaban yang kosong." },
+    text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu pilih satu dari tiga jawaban untuk mengisi bagian yang kosong." },
 ];
 
 export default function StudentTour({ step, pet, next, close }) {

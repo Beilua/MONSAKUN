@@ -69,6 +69,8 @@ try {
       await check("tour-map");
       await click("Lanjut");
       await checkSpotlight(".home-quest .pixel-button");
+      await el(".student-tour").getByText("Pilih Mulai level. Susun kartu menjadi cerita, lalu pilih satu dari tiga jawaban untuk mengisi bagian yang kosong.", { exact: true }).waitFor();
+      await check("tour-answer-choices");
       await click("Siap!");
       assert.equal(await el(".home-quest .pixel-button").evaluate(btn => btn === document.activeElement),true);
     }
