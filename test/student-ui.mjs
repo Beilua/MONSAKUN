@@ -224,7 +224,21 @@ try {
           await click(calculation);
           await click("Jumlah semua pensil adalah __.");
           await click("Periksa susunan");
-          await el(".latihan-kelompok input").fill("12");
+          const practice = el(".latihan-kelompok");
+          const choices = practice.getByRole("radio");
+          assert.equal(await choices.count(), 3);
+          assert.ok(await choices.evaluateAll((options) => options.every((option) => !option.checked)));
+          if (calculation === "Hitung 4 + 4 + 4.") {
+            await click("Periksa jawaban");
+            await practice.getByRole("status").getByText("Pilih jawabanmu dulu.").waitFor();
+            await practice.getByRole("radio", { name: "7", exact: true }).check();
+            await click("Periksa jawaban");
+            await practice.getByRole("status").getByText("Coba lagi. Hitung empat pensil untuk setiap kotak.").waitFor();
+          }
+          await practice.getByRole("radio", { name: "12", exact: true }).check();
+          if (process.env.SHOTS && calculation === "Hitung 3 × 4.") {
+            await practice.screenshot({ path: join(process.env.SHOTS, "tutorial-answer-choices.png") });
+          }
           await click("Periksa jawaban");
           await el(".latihan-kelompok [role=status]").getByText("Benar! Jumlahnya 12 pensil.").waitFor();
           await click("Ulangi latihan");

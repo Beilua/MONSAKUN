@@ -2,6 +2,7 @@ import Castle from "./Castle.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
+import AnswerChoices from "./AnswerChoices.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
 import { StudentSurveyPage } from "./StudentSurvey.jsx";
@@ -320,6 +321,7 @@ const KARTU_LATIHAN = [
   "Hitung 3 × 4.",
 ];
 const URUTAN_LATIHAN = [[1, 3, 2], [1, 4, 2]];
+const PILIHAN_LATIHAN = ["7", "12", "16"];
 
 function Tutorial({ karakter }) {
   const [latihan, setLatihan] = useState(false);
@@ -342,7 +344,7 @@ function Tutorial({ karakter }) {
         </li>
         <li>
           <div className="contoh-kartu" aria-hidden="true">{[1, 2, 3].map((i) => <span key={i}>●●●●</span>)}</div>
-          <h3>3. Isi jawaban</h3><p>Tiga kelompok berisi empat pensil menghasilkan 12 pensil. Jika dibagi rata ke tiga kotak, tiap kotak berisi empat pensil. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
+          <h3>3. Pilih jawaban</h3><p>Tiga kelompok berisi empat pensil menghasilkan 12 pensil. Pilih satu dari tiga jawaban untuk bagian kosong, lalu tekan Periksa jawaban.</p>
         </li>
       </ol>
       {latihan && <LatihanKelompok />}
@@ -373,7 +375,11 @@ function LatihanKelompok() {
 
   function periksaJawaban(e) {
     e.preventDefault();
-    if (isian.trim() !== "12") {
+    if (!isian) {
+      setPesan("Pilih jawabanmu dulu.");
+      return;
+    }
+    if (isian !== "12") {
       setPesan("Coba lagi. Hitung empat pensil untuk setiap kotak.");
       return;
     }
@@ -401,10 +407,8 @@ function LatihanKelompok() {
         </div>
         <button className="utama" disabled={susunan.length !== 3} onClick={periksaSusunan}>Periksa susunan</button>
       </>}
-      {tahap === "isi" && <form className="baris" onSubmit={periksaJawaban}>
-        <label className="field">Isi bagian yang kosong (__)
-          <input autoFocus value={isian} maxLength={60} onChange={(e) => setIsian(e.target.value)} />
-        </label>
+      {tahap === "isi" && <form className="answer-form" onSubmit={periksaJawaban}>
+        <AnswerChoices options={PILIHAN_LATIHAN} value={isian} onChange={setIsian} />
         <button className="utama">Periksa jawaban</button>
       </form>}
       <p role="status">{pesan}</p>

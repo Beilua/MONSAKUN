@@ -2,6 +2,7 @@ import { playCue } from "./sounds.js";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import AnswerChoices from "./AnswerChoices.jsx";
 import Companion, { Sprite } from "./Companion.jsx";
 import StudentSurvey from "./StudentSurvey.jsx";
 import { RewardChest } from "./StudentRewards.jsx";
@@ -261,16 +262,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
               {status.tersusun && !status.selesai && (
                 <form className="answer-form" onSubmit={periksa}>
                   {q.pilihan ? (
-                    <fieldset className="answer-options">
-                      <legend>Pilih jawaban untuk bagian yang kosong (__)</legend>
-                      {q.pilihan.map((pilihan) => (
-                        <label key={pilihan}>
-                          <input type="radio" name="pilihan" value={pilihan} checked={isian === pilihan}
-                            onChange={() => setIsian(pilihan)} disabled={sibuk} />
-                          <span>{pilihan}</span>
-                        </label>
-                      ))}
-                    </fieldset>
+                    <AnswerChoices options={q.pilihan} value={isian} onChange={setIsian} disabled={sibuk} />
                   ) : <label className="field">Isi bagian yang kosong (__)
                     <input value={isian} onChange={(e) => setIsian(e.target.value)} maxLength={60} autoFocus placeholder="contoh: 1/2" />
                   </label>}
