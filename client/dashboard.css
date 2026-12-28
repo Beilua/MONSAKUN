@@ -186,3 +186,45 @@ body:has(.game) { background: #f7f2e4; }
   .ruang-guru .editor-row > button { justify-self: start; }
   .langkah-soal li { padding: 6px; font-size: 12px; }
 }
+
+.diamonds {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.diamonds img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.diamond-balance {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 10px;
+  background: #e5f9ff;
+  color: #164866;
+  border: 2px solid #51849b;
+}
+.diamond-missions { display: grid; gap: 14px; }
+.diamond-mission {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid #b88955;
+  background: #fff8e7;
+}
+.diamond-mission .baris { justify-content: space-between; margin: 0; }
+.diamond-mission progress { width: 100%; }
+.diamond-mission button, .mission-claimed { justify-self: start; }
+.mission-claimed { color: #326137; font-weight: 800; }
+.character-heading { justify-content: space-between; }
+.diamond-characters .character-locked { opacity: 1; background-color: #f0e6d2; }
+.diamond-characters .character-locked > img { filter: saturate(.5); }
+.diamond-characters .character-locked > span { font-size: .85rem; }
+.diamond-characters .character-locked .diamonds img { width: 18px; height: 18px; }

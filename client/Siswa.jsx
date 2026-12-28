@@ -9,6 +9,7 @@ import AnswerChoices from "./AnswerChoices.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
 import { StudentSurveyPage } from "./StudentSurvey.jsx";
+import { DiamondMissions, Diamonds, StudentDiamonds } from "./StudentDiamonds.jsx";
 import { Wardrobe } from "./StudentRewards.jsx";
 import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
@@ -255,7 +256,10 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             </div>
           )}
 
-          {page === "biodata" && <Biodata user={user} setUser={setUser} />}
+          {page === "biodata" && <StudentDiamonds>{(rewards, pending, change) =>
+            <Biodata user={user} setUser={setUser} rewards={rewards} pending={pending}
+              beli={karakter => change("/rewards/characters", { karakter })} />
+          }</StudentDiamonds>}
 
           {/* ringkasan menampilkan progres tiap level dan pencapaian keseluruhan */}
           {page === "ringkasan" && (
@@ -273,18 +277,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             </section>
           )}
 
-          {/* daftar misi menampilkan tujuan dan status penyelesaian tiap ruangan */}
-          {page === "misi" && (
-            <section className="kartu">
-              {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
-                ["Kumpulkan 12 bintang", bintang, 12], ["Selesaikan semua soal", soalSelesai, totalSoal || 1]].map(([nama, v, max]) => (
-                <div key={nama}>
-                  <div className="baris"><b>{nama}</b><span>{Math.min(v, max)} / {max}</span></div>
-                  <progress value={Math.min(v, max)} max={max} />
-                </div>
-              ))}
-            </section>
-          )}
+          {page === "misi" && <DiamondMissions />}
 
           {/* lemari dan koleksi menampilkan aksesori serta pencapaian perjalanan */}
           {page === "koleksi" && <Wardrobe pet={companion} levels={levels} />}
@@ -465,7 +458,7 @@ export function Ikon({ nama }) {
 }
 
 // menampilkan profil siswa dan menyimpan perubahan melalui api
-function Biodata({ user, setUser }) {
+function Biodata({ user, setUser, rewards, pending, beli }) {
   const [f, setF] = useState(user);
   const [pesan, setPesan] = useState("");
   async function simpan(e) {
@@ -484,11 +477,21 @@ function Biodata({ user, setUser }) {
         {input("nama", "Nama")}{input("kelas", "Kelas", false)}
         {input("hobi", "Hobi")}{input("cita", "Cita-cita")}{input("pelajaran", "Pelajaran favorit")}
       </div>
-      <b>Pilih karaktermu</b>
-      <div className="pilih">
-        {KARAKTER.map(([nama], i) => (
+      <div className="baris character-heading">
+        <b>Pilih karaktermu</b>
+        <span className="diamond-balance" role="status">Saldo <Diamonds amount={rewards.balance} /></span>
+      </div>
+      <div className="pilih diamond-characters">
+        {KARAKTER.map(([nama], i) => rewards.owned.includes(i) ? (
           <button key={nama} type="button" aria-pressed={f.karakter === i} onClick={() => setF({ ...f, karakter: i })}>
             <img src={gambarKarakter(i)} alt="" />{nama}
+          </button>
+        ) : (
+          <button key={nama} type="button" className="character-locked"
+            disabled={pending || rewards.balance < rewards.price} onClick={() => beli(i)}
+            aria-label={`Beli ${nama}, ${rewards.price} berlian, terkunci`}>
+            <img src={gambarKarakter(i)} alt="" />
+            {nama}<span>{rewards.balance >= rewards.price ? "Beli karakter" : "Terkunci"}</span><Diamonds amount={rewards.price} />
           </button>
         ))}
       </div>

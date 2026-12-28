@@ -45,6 +45,8 @@ Untuk rekan satu tim, gunakan Node.js 22+, jalankan `npm ci`, lalu buat .env di 
 
 Saat memperbarui server cloud, hentikan instance versi lama, jalankan ulang `supabase.sql`, lalu jalankan versi baru. Migrasi juga mencatat bintang per level yang sudah ada sebagai kesempatan mengganti teman. Pilihan pertama gratis. Setiap bintang baru memberi satu kesempatan, dan mengganti teman tidak mengurangi bintang level. Pilihan dan sisa kesempatan tersimpan di akun siswa. Migrasi mengisi versi soal pada progres lama dari konten yang tersedia saat migrasi. Jika ada data lama yang tidak valid, transaksi dibatalkan. Perbaiki baris yang disebut dalam pesan PostgreSQL lalu jalankan ulang skrip. Pada mode lokal, startup melaporkan ID data yang tidak valid dan tidak menimpa file.
 
+Saat hadiah Misi pertama kali ditambahkan, pilihan karakter siswa lama diatur ke Pembawa Obor. Progres soal tetap tersimpan dan misi yang sudah selesai dapat diklaim. Setelah itu siswa dapat membeli karakter di Biodata dengan berlian.
+
 ### Kelas dan riwayat penilaian
 
 - Guru hanya melihat dan mengelola siswa serta soal di kelasnya. `ADMIN_CLASS` menentukan kelas akun guru dan bank soal pada instalasi baru. `REGISTRATION_CLASS` menentukan kelas pendaftaran mandiri dan mengikuti `ADMIN_CLASS` jika kosong. Formulir siswa tidak dapat memilih kelasnya.

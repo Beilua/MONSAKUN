@@ -148,6 +148,12 @@ try {
   assert.equal((await call(first + "/answer", "POST", { susunan: bank[0].solutions[0] })).status, 409);
   assert.equal((await call("/me", "PUT", { hobi: {}, karakter: 8 })).status, 400);
   assert.equal((await call("/me", "PUT", { karakter: 8 })).status, 400);
+  const initialRewards = await call("/rewards");
+  assert.deepEqual(initialRewards.owned, [1]);
+  assert.equal(initialRewards.balance, 0);
+  assert.equal((await call("/rewards/claim", "POST", { id: "first-questions" })).status, 409);
+  assert.equal((await call("/rewards/characters", "POST", { karakter: 4 })).status, 409);
+  assert.equal((await call("/me", "PUT", { karakter: 4 })).status, 403);
   // menguji pemilihan teman dan pelaporan status pendamping
   const choosePet = (id, revision) => call("/companion", "PUT", { id, revision });
   assert.deepEqual((await call("/levels")).companion, { id: null, revision: 0, switches: 0 });
@@ -243,6 +249,21 @@ try {
   assert.equal(r1.peringkat, 1); assert.equal(me.skor, total); assert.equal(r1.rata, Math.round((total / 50) * 10) / 10);
   assert.deepEqual(Object.keys(r1).sort(), ["karakter", "layak", "nama", "peringkat", "rata", "saya"]);
   assert.equal((await call("/levels")).levels[0].bintang, 3);
+  const allRewards = await call("/rewards");
+  assert.equal(allRewards.missions.length, 5);
+  assert.ok(allRewards.missions.every(mission => mission.complete));
+  const claim = id => call("/rewards/claim", "POST", { id });
+  const buy = karakter => call("/rewards/characters", "POST", { karakter });
+  const firstClaim = await Promise.all([claim("first-questions"), claim("first-questions")]);
+  assert.ok(firstClaim.every(result => result.balance === 10));
+  const firstPurchase = await Promise.all([buy(4), buy(4)]);
+  assert.ok(firstPurchase.every(result => result.balance === 0 && result.owned.includes(4)));
+  for (const mission of allRewards.missions.slice(1)) await claim(mission.id);
+  assert.equal((await call("/rewards")).balance, 60);
+  for (const character of [0, 2, 3, 5, 6, 7]) await buy(character);
+  const spent = await call("/rewards");
+  assert.equal(spent.balance, 0);
+  assert.equal(new Set(spent.owned).size, 8);
   assert.equal((await call("/me", "PUT", { hobi: "membaca", karakter: 4 })).user.hobi, "membaca");
 
   const earned = (await call("/levels")).companion.switches;
@@ -254,6 +275,7 @@ try {
   await masuk("siswa", "Siswa Contoh", "siswa123");
   assert.deepEqual((await call("/levels")).companion, { id: "hamster", revision: 2, switches: earned - 1 });
   assert.equal((await call("/me")).user.karakter, 4);
+  assert.equal((await call("/rewards")).owned.length, 8);
 
   const veteranCookie = cookie;
   // menguji pendaftaran siswa termasuk pendaftaran bersamaan dengan nama sama

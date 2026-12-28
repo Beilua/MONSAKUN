@@ -606,6 +606,25 @@ revoke all on function public.credit_mascot_stars(text,text), public.credit_comp
 grant execute on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
   to service_role;
 
+-- siapkan hadiah misi dan reset karakter hanya ketika akun lama pertama kali dimigrasi
+alter table public.users add column if not exists reward_revision uuid;
+alter table public.users add column if not exists reward_claims text[] not null default array[]::text[];
+alter table public.users add column if not exists diamond_balance int not null default 0 check (diamond_balance >= 0);
+alter table public.users add column if not exists owned_characters int[] not null default array[1]
+  check (owned_characters <@ array[0,1,2,3,4,5,6,7] and 1 = any(owned_characters));
+update public.users
+  set karakter = case when role = 'siswa' then 1 else karakter end, reward_revision = gen_random_uuid()
+  where reward_revision is null;
+alter table public.users alter column reward_revision set default gen_random_uuid();
+alter table public.users alter column reward_revision set not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'student_character_owned' and conrelid = 'public.users'::regclass) then
+    alter table public.users add constraint student_character_owned check (role <> 'siswa' or karakter = any(owned_characters));
+  end if;
+end
+$$;
+
 -- menyediakan penanda kesiapan dan versi skema untuk pemeriksaan server
 create or replace function public.monsakun_ready()
 returns boolean language sql stable set search_path = ''
@@ -613,7 +632,7 @@ as $$ select true; $$;
 
 create or replace function public.monsakun_ready(schema_version int)
 returns boolean language sql stable set search_path = ''
-as $$ select schema_version in (2, 3); $$;
+as $$ select schema_version in (2, 3, 4); $$;
 
 revoke all on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
   public.question_stats(text,int,int,int), public.monsakun_ready(), public.monsakun_ready(int) from public, anon, authenticated;

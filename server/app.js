@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join, normalize, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { rewardRoutes } from "./rewards.js";
 import { accountRoutes } from "./accounts.js";
 import { adminRoutes } from "./admin.js";
 import { gameRoutes } from "./game.js";
@@ -107,6 +108,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
 
   auth.routes(route);
   accountRoutes(route, store);
+  rewardRoutes(route, store);
   gameRoutes(route, store);
   adminRoutes(route, store);
 

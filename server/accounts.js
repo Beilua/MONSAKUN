@@ -1,6 +1,7 @@
 // mengolah kata sandi dan data akun serta menangani pembacaan dan perubahan profil siswa
 import { scrypt, randomBytes, timingSafeEqual, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
+import { STARTER_CHARACTER, ownedCharacters } from "./rewards.js";
 import { teks, wajib } from "./request.js";
 
 const scryptAsync = promisify(scrypt);
@@ -23,7 +24,7 @@ function kataSandi(value, kosong = false) {
   return value;
 }
 // membentuk objek pengguna yang aman dikirim ke antarmuka
-export const publik = ({ password, username, progress_version, survey_base, survey_answers, unlocked_level, ...u }) => u;
+export const publik = ({ password, username, progress_version, survey_base, survey_answers, unlocked_level, reward_revision, reward_claims, diamond_balance, owned_characters, ...u }) => u;
 
 async function cekNamaSiswa(store, nama, id) {
   const matches = await store.list("users", { role: "siswa", nama });
@@ -41,7 +42,7 @@ export async function bacaSiswa(store, body, kelas, lama) {
   if (nama !== lama?.nama) await cekNamaSiswa(store, nama, lama?.id);
   const id = lama?.id ?? randomUUID();
   return {
-    ...(lama ? {} : { id, username: id, role: "siswa", hobi: "", cita: "", pelajaran: "", karakter: 1 }),
+    ...(lama ? {} : { id, username: id, role: "siswa", hobi: "", cita: "", pelajaran: "", karakter: STARTER_CHARACTER }),
     nama, kelas, ...(pw ? { password: await hash(pw) } : {}),
   };
 }
@@ -59,6 +60,7 @@ export function accountRoutes(route, store) {
     if (changes.nama !== undefined && changes.nama !== user.nama) await cekNamaSiswa(store, changes.nama, user.id);
     if (body.karakter !== undefined) {
       wajib(Number.isInteger(body.karakter) && body.karakter >= 0 && body.karakter < 8, "Karakter tidak valid.");
+      wajib(ownedCharacters(user).includes(body.karakter), "Karakter masih terkunci.", 403);
       changes.karakter = body.karakter;
     }
     const u = Object.keys(changes).length

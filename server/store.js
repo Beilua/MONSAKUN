@@ -2,6 +2,8 @@
 import { readFile, writeFile, rename, mkdir, realpath } from "node:fs/promises";
 import { unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { STARTER_CHARACTER } from "./rewards.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import { validasiDataLokal } from "./data-format.js";
@@ -135,7 +137,7 @@ function cloudStore(url, key) {
     nama: "cloud (Supabase)",
     // memeriksa versi skema dan kesiapan fungsi basis data yang dibutuhkan
     async ready() {
-      if (await rpc("monsakun_ready", { schema_version: 3 }) !== true) {
+      if (await rpc("monsakun_ready", { schema_version: 4 }) !== true) {
         throw new StoreUnavailable("Skema Supabase belum siap.");
       }
     },
@@ -307,6 +309,10 @@ function fileStore(path) {
     }
     validasiDataLokal(db);
     for (const user of db.users.filter((u) => u.role === "siswa")) {
+      if (!user.reward_revision) {
+        user.karakter = STARTER_CHARACTER;
+        user.reward_revision = randomUUID();
+      }
       user.mascot_revision ??= 0;
       user.survey_base ??= db.progress.filter((row) => row.student_id === user.id && row.solved_at).length;
       user.survey_answers ??= {};
