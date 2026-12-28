@@ -70,10 +70,37 @@ try {
       await checkSpotlight(".castle .floor[aria-current=step]");
       await check("tour-map");
       await click("Lanjut");
-      await checkSpotlight(".home-quest .pixel-button");
-      await el(".student-tour").getByText("Pilih Mulai level. Susun kartu menjadi cerita, lalu pilih satu dari tiga jawaban untuk mengisi bagian yang kosong.", { exact: true }).waitFor();
-      await check("tour-answer-choices");
-      await click("Siap!");
+      const practice = el(".student-tour .latihan-kelompok");
+      await practice.getByRole("heading", { name: "Latihan kotak pensil" }).waitFor();
+      await check("tour-practice");
+      if ([390, 1280].includes(width)) {
+        const firstCard = practice.getByRole("button", { name: "Ada 3 kotak. Tiap kotak berisi 4 pensil.", exact: true });
+        if (touch) await firstCard.tap();
+        else {
+          const source = await firstCard.boundingBox();
+          const target = await practice.locator("[data-slot='0']").boundingBox();
+          await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+          await page.mouse.up();
+        }
+        await practice.locator("[data-slot='0']").getByText("Ada 3 kotak. Tiap kotak berisi 4 pensil.").waitFor();
+        await click("Hitung 3 × 4.");
+        await click("Jumlah semua pensil adalah __.");
+        await click("Periksa susunan");
+        const options = practice.getByRole("radio");
+        assert.equal(await options.count(), 3);
+        await practice.getByRole("radio", { name: "7", exact: true }).check();
+        await click("Periksa jawaban");
+        await practice.getByRole("status").getByText("Coba lagi. Hitung empat pensil untuk setiap kotak.").waitFor();
+        await practice.getByRole("radio", { name: "12", exact: true }).check();
+        await click("Periksa jawaban");
+        await practice.getByRole("status").getByText("Benar! Jumlahnya 12 pensil.").waitFor();
+        await click("Siap!");
+      } else {
+        await click("Lewati");
+      }
+      assert.equal(starts, 0);
       assert.equal(await el(".home-quest .pixel-button").evaluate(btn => btn === document.activeElement),true);
     }
     await el(".student-tour").waitFor({state:"hidden"});

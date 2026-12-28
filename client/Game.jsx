@@ -3,6 +3,7 @@ import { playCue } from "./sounds.js";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import PuzzleCards from "./PuzzleCards.jsx";
 import AnswerChoices from "./AnswerChoices.jsx";
 import Companion, { Sprite } from "./Companion.jsx";
 import StudentSurvey from "./StudentSurvey.jsx";
@@ -24,14 +25,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   // keadaan tambahan mengatur survei wajib pengiriman jawaban dan pemindahan kartu
   const [survey, setSurvey] = useState(null);
   const [sibuk, setSibuk] = useState(false);
-  const [drop, setDrop] = useState(null);
-  const [seret, setSeret] = useState(null);
-  const awal = useRef(null);
-  const baruDigeser = useRef(false);
   const progresSebelumnya = useRef(null);
 
   // mengosongkan keadaan soal sebelumnya sebelum membuka soal lain
-  const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); setDrop(null); awal.current = null; };
+  const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); };
 
   useEffect(() => {
     // mengambil bank soal level lalu memilih soal pertama yang belum selesai
@@ -45,13 +42,6 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       setNo(i < 0 ? 0 : i);
     }).catch((e) => setError(e.message));
   }, [level]);
-
-  useEffect(() => {
-    // hapus tanda penempatan setelah efek visual selesai
-    if (!drop) return;
-    const timeout = setTimeout(() => setDrop(null), 550);
-    return () => clearTimeout(timeout);
-  }, [drop]);
 
   const q = soal?.[no];
   // mengelompokkan posisi soal menjadi tahap berisi paling banyak dua soal
@@ -134,62 +124,6 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   // aktifkan pemeriksaan susunan hanya saat semua slot terisi
   const lengkap = isiSlot.every((c) => c !== null);
 
-  // memindahkan kartu ke slot atau ke tumpukan dan menukar kartu bila kedua slot terisi
-  function pindah(kartu, ke) {
-    const from = isiSlot.indexOf(kartu);
-    if ((from < 0 ? null : from) !== ke) {
-      playCue("card");
-      setDrop(ke === null ? null : { slot: ke });
-    }
-    setSusunan((lama) => {
-      const s = Array.from({ length: q.slot }, (_, k) => lama[k] ?? null);
-      const dari = s.indexOf(kartu);
-      // isi slot asal dengan kartu dari tujuan atau kosongkan bila kartu dikembalikan
-      if (dari >= 0) s[dari] = ke === null ? null : s[ke];
-      if (ke !== null) s[ke] = kartu;
-      return s;
-    });
-    setError("");
-  }
-
-  // menangani seret melalui peristiwa penunjuk agar berfungsi pada tetikus dan layar sentuh
-  // cari slot atau tumpukan pada posisi penunjuk di layar
-  const target = (x, y) => document.elementFromPoint(x, y)?.closest("[data-slot], [data-tumpukan]");
-  const seretKartu = (kartu) => ({
-    onPointerDown: (e) => {
-      if (e.button > 0 || kartu === null || status.tersusun) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      awal.current = { kartu, x: e.clientX, y: e.clientY, geser: false };
-      baruDigeser.current = false;
-    },
-    onPointerMove: (e) => {
-      const a = awal.current;
-      // bedakan gerakan geser dari klik dengan ambang perpindahan delapan piksel
-      if (!a || (!a.geser && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 8)) return;
-      a.geser = true;
-      // gulir halaman dekat tepi layar agar slot di luar layar tetap dapat dijangkau
-      if (e.clientY < 70) window.scrollBy(0, -14);
-      if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
-      const t = target(e.clientX, e.clientY);
-      setSeret({ kartu: a.kartu, x: e.clientX, y: e.clientY, atas: t?.dataset.slot !== undefined ? Number(t.dataset.slot) : null });
-    },
-    onPointerUp: (e) => {
-      const a = awal.current;
-      awal.current = null;
-      setSeret(null);
-      if (!a?.geser) return;
-      baruDigeser.current = true; // abaikan klik yang menyusul setelah geser
-      const t = target(e.clientX, e.clientY);
-      if (t) pindah(a.kartu, t.dataset.slot !== undefined ? Number(t.dataset.slot) : null);
-    },
-    onPointerCancel: () => { awal.current = null; setSeret(null); },
-  });
-  // mendukung klik dan tombol enter sebagai cara lain untuk memindahkan kartu
-  const klik = (aksi) => (e) => {
-    if (baruDigeser.current && e.detail > 0) { baruDigeser.current = false; return; }
-    aksi(e);
-  };
-
   // mengirim susunan atau jawaban sesuai tahap lalu memperbarui hasil dan memutar bunyi tanggapan
   async function periksa(e) {
     e?.preventDefault();
@@ -256,40 +190,9 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
             {!status.selesai && <span>Waktu {detik} dtk · Percobaan ke-{status.salah + 1}{status.streakAktif ? " · Streak x1,2 aktif" : ""}</span>}
           </div>
           <div className="mission">
-            <div className="puzzle" data-assembled={status.tersusun}>
-              <strong className="model">{q.model}</strong>
-              {!status.tersusun && <p>Susun satu cerita yang benar. Ada lebih dari satu cara.</p>}
-              {isiSlot.map((c, k) => (
-                <button key={k} type="button" data-slot={k} data-isi={c !== null && !status.tersusun} disabled={status.tersusun}
-                  data-drop={drop?.slot === k}
-                  className={`slot${seret?.atas === k ? " atas" : ""}${seret && seret.kartu === c ? " diangkat" : ""}`}
-                  {...seretKartu(c)} onClick={klik(() => { if (c !== null) pindah(c, null); })}>
-                  <b>{k + 1}</b> {c !== null ? q.cards[c] : status.selesai ? "" : "Taruh kartu di sini"}
-                </button>
-              ))}
-              {!status.tersusun && (
-                <>
-                  <div className="deretan" data-tumpukan>
-                    {q.cards.map((c, i) => !isiSlot.includes(i) && (
-                      <button key={i} type="button" className={`soal${seret?.kartu === i ? " diangkat" : ""}`} {...seretKartu(i)}
-                        onClick={klik(e => {
-                          const k = isiSlot.indexOf(null);
-                          if (k < 0) return;
-                          const section = e.currentTarget.closest(".puzzle");
-                          pindah(i, k);
-                          if (e.detail === 0) requestAnimationFrame(() => {
-                            section.querySelector(k === isiSlot.lastIndexOf(null) ? "[data-answer]" : ".soal")?.focus();
-                          });
-                        })}>{c}</button>
-                    ))}
-                  </div>
-                  <div className="baris">
-                    <button data-answer className="utama" onClick={periksa} disabled={sibuk}>Periksa susunan</button>
-                    <button onClick={() => setSusunan([])}>Ulangi susunan</button>
-                  </div>
-                  {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
-                </>
-              )}
+            <PuzzleCards key={q.id} q={q} isiSlot={isiSlot} setSusunan={setSusunan}
+              assembled={status.tersusun} solved={status.selesai} busy={sibuk}
+              onCheck={periksa} onMove={() => setError("")}>
               {/* jawaban akhir baru bisa diberikan setelah susunan kartu benar */}
               {status.tersusun && !status.selesai && (
                 <form className="answer-form" onSubmit={periksa}>
@@ -301,7 +204,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                   <button data-answer className="utama" disabled={sibuk}>Periksa jawaban</button>
                 </form>
               )}
-            </div>
+            </PuzzleCards>
             {!status.selesai && <aside className="puzzle-hint" aria-labelledby="puzzle-hint-title">
               <Companion key={q.id} pet={companion} hint={hint} happy={hasil?.benar} thinking={hasil && !hasil.benar}/>
               <div><h3 id="puzzle-hint-title">Petunjuk temanmu</h3><p>{hint}</p></div>

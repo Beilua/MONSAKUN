@@ -3,6 +3,8 @@ import Castle from "./Castle.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
+import PuzzleCards from "./PuzzleCards.jsx";
+import { playCue } from "./sounds.js";
 import AnswerChoices from "./AnswerChoices.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
@@ -195,7 +197,9 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
           </div>
         </header>}
         <div className="konten" key={page}>
-          {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour} />}
+          {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour}>
+            {tour === tourSteps.length - 1 && <LatihanKelompok selesai={advanceTour} />}
+          </StudentTour>}
           {error && <p className="error" role="alert">{error}</p>}
 
           {/* beranda merangkum misi berikutnya pilihan teman dan kemajuan siswa */}
@@ -339,13 +343,13 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   );
 }
 
-const KARTU_LATIHAN = [
+const SOAL_LATIHAN = { model: "Jumlah pensil dalam 3 kotak", slot: 3, cards: [
   "Hitung 3 + 4.",
   "Ada 3 kotak. Tiap kotak berisi 4 pensil.",
   "Jumlah semua pensil adalah __.",
   "Hitung 4 + 4 + 4.",
   "Hitung 3 × 4.",
-];
+] };
 // siapkan dua susunan yang dapat diterima pada contoh di halaman catatan
 const URUTAN_LATIHAN = [[1, 3, 2], [1, 4, 2]];
 const PILIHAN_LATIHAN = ["7", "12", "16"];
@@ -382,23 +386,22 @@ function Tutorial({ karakter }) {
 }
 
 // memberi kesempatan mencoba susunan kartu dan jawaban langsung di catatan
-function LatihanKelompok() {
+function LatihanKelompok({ selesai }) {
   const [susunan, setSusunan] = useState([]);
   const [tahap, setTahap] = useState("susun");
   const [isian, setIsian] = useState("");
   const [pesan, setPesan] = useState("");
 
-  function ubahSusunan(baru) {
-    setSusunan(baru);
-    setPesan("");
-  }
+  const isiSlot = Array.from({ length: SOAL_LATIHAN.slot }, (_, i) => susunan[i] ?? null);
 
   // nilai susunan latihan dari urutan contoh di komponen
   function periksaSusunan() {
     if (!URUTAN_LATIHAN.some((urutan) => urutan.every((kartu, i) => susunan[i] === kartu))) {
+      playCue("retry");
       setPesan("Coba lagi. Mulai dari cerita tiga kotak pensil.");
       return;
     }
+    playCue("arranged");
     setTahap("isi");
     setPesan("Susunan tepat! Berapa jumlah pensilnya?");
   }
@@ -411,9 +414,11 @@ function LatihanKelompok() {
       return;
     }
     if (isian !== "12") {
+      playCue("retry");
       setPesan("Coba lagi. Hitung empat pensil untuk setiap kotak.");
       return;
     }
+    playCue("correct");
     setTahap("selesai");
     setPesan("Benar! Jumlahnya 12 pensil.");
   }
@@ -421,31 +426,21 @@ function LatihanKelompok() {
   return (
     <section className="latihan-kelompok">
       <h3>Latihan kotak pensil</h3>
-      <p>Susun cerita tentang tiga kotak pensil. Ada dua cara yang benar. Latihan ini bebas poin.</p>
-      {tahap === "susun" && <p>Pilih tiga kartu. Ketuk kartu dalam susunan untuk melepasnya.</p>}
-      <ol className="susunan-latihan">
-        {URUTAN_LATIHAN[0].map((_, i) => <li key={i}>
-          {susunan[i] === undefined ? "Pilih kartu…" : tahap === "susun" ?
-            <button onClick={() => ubahSusunan(susunan.filter((_, posisi) => posisi !== i))}>{KARTU_LATIHAN[susunan[i]]}</button> :
-            KARTU_LATIHAN[susunan[i]]}
-        </li>)}
-      </ol>
-      {tahap === "susun" && <>
-        <div className="deretan">
-          {KARTU_LATIHAN.map((kartu, i) => !susunan.includes(i) && (
-            <button key={i} disabled={susunan.length === 3} onClick={() => ubahSusunan([...susunan, i])}>{kartu}</button>
-          ))}
-        </div>
-        <button className="utama" disabled={susunan.length !== 3} onClick={periksaSusunan}>Periksa susunan</button>
-      </>}
-      {tahap === "isi" && <form className="answer-form" onSubmit={periksaJawaban}>
-        <AnswerChoices options={PILIHAN_LATIHAN} value={isian} onChange={setIsian} />
-        <button className="utama">Periksa jawaban</button>
-      </form>}
+      <p>Ketuk atau seret tiga kartu ke kotak. Latihan ini bebas poin.</p>
+      <PuzzleCards q={SOAL_LATIHAN} isiSlot={isiSlot} setSusunan={setSusunan}
+        assembled={tahap !== "susun"} solved={tahap === "selesai"}
+        busy={isiSlot.includes(null)} onCheck={periksaSusunan} onMove={() => setPesan("")}>
+        {tahap === "isi" && <form className="answer-form" onSubmit={periksaJawaban}>
+          <AnswerChoices options={PILIHAN_LATIHAN} value={isian} onChange={setIsian} />
+          <button className="utama">Periksa jawaban</button>
+        </form>}
+      </PuzzleCards>
       <p role="status">{pesan}</p>
-      {tahap === "selesai" && <button onClick={() => {
-        ubahSusunan([]); setIsian(""); setTahap("susun");
-      }}>Ulangi latihan</button>}
+      {tahap === "selesai" && (selesai ?
+        <button type="button" className="utama" onClick={selesai}>Siap!</button> :
+        <button type="button" onClick={() => {
+          setSusunan([]); setPesan(""); setIsian(""); setTahap("susun");
+        }}>Ulangi latihan</button>)}
     </section>
   );
 }

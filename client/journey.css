@@ -102,11 +102,11 @@
 .journey-progress progress { flex:1; min-width:0; accent-color:#a5531e; height:18px }
 .mission .model { min-width:0; flex:1; overflow-wrap:anywhere; font-size:18px; color:#542b13; padding:9px 12px; background:#fffaf0; border:2px solid #af7842; border-radius:8px }
 .game .kartu { gap:10px; font-size:17px; color:#432b19 }
-.game button.slot,.game button.soal { min-height:52px; font-size:16px; overflow-wrap:anywhere; padding:8px 12px }
-.game .slot { border:2px solid #976233; background:#fffdf4 }
-.game .slot b { flex:none; width:28px; line-height:28px; text-align:center; color:#fff6da; background:#6b4226; border-radius:5px }
-.game .slot.atas { background:#ffe39a; box-shadow:0 0 0 3px #ba650d,0 0 12px #f5a92e }
-.game .soal { background:#ffe2a3; border:2px solid #986432; box-shadow:0 3px #784321 }
+:is(.game,.latihan-kelompok) button.slot,:is(.game,.latihan-kelompok) button.soal { min-height:52px; font-size:16px; overflow-wrap:anywhere; padding:8px 12px }
+:is(.game,.latihan-kelompok) .slot { border:2px solid #976233; background:#fffdf4 }
+:is(.game,.latihan-kelompok) .slot b { flex:none; width:28px; line-height:28px; text-align:center; color:#fff6da; background:#6b4226; border-radius:5px }
+:is(.game,.latihan-kelompok) .slot.atas { background:#ffe39a; box-shadow:0 0 0 3px #ba650d,0 0 12px #f5a92e }
+:is(.game,.latihan-kelompok) .soal { background:#ffe2a3; border:2px solid #986432; box-shadow:0 3px #784321 }
 .game .retry { background:#ffedbf; border:2px solid #ad692e; padding:10px; border-radius:8px; flex-wrap:wrap }
 .retry > div { flex:1 1 170px }
 .game .field,.game input { min-width:0; max-width:100%; font-size:16px }
@@ -274,6 +274,13 @@
   width:min(calc(100% - 24px),520px); max-height:45dvh; overflow:auto;
   padding:14px; background:#fff3d9; color:#432b19;
 }
+.beranda-piksel .student-tour.tour-practice {
+  inset:0; margin:auto; width:min(calc(100% - 24px),640px); max-height:calc(100dvh - 24px);
+}
+.tour-practice .tour-actions { margin-block:8px }
+.latihan-kelompok .deretan { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.latihan-kelompok .soal { overflow-wrap:anywhere }
+.latihan-kelompok .slot:disabled { opacity:1; cursor:default; border-style:solid }
 .student-tour::backdrop { background:transparent }
 .student-tour:not([open]) { display:none }
 .tour-message { display:flex; align-items:center; gap:12px }
@@ -299,7 +306,7 @@
 .puzzle-hint h3,.puzzle-hint p { margin:0 }
 .puzzle-hint h3 { font-size:16px; margin-bottom:4px }
 .puzzle-hint p { font-size:15px }
-.game .slot[data-drop="true"] { border-color:#417043; box-shadow:inset 0 0 0 2px #417043; background:#ebf4d6 }
+:is(.game,.latihan-kelompok) .slot[data-drop="true"] { border-color:#417043; box-shadow:inset 0 0 0 2px #417043; background:#ebf4d6 }
 .celebration { position:relative }
 .chest-prize { display:flex; align-items:center; gap:6px; margin:0 }
 .chest-prize img,.accessory-slots img { width:48px; height:48px; image-rendering:pixelated }
@@ -423,7 +430,7 @@
   box-shadow:inset 0 2px #fffbea;
 }
 
-.game .puzzle[data-assembled=true] .slot {
+.puzzle[data-assembled=true] .slot {
   background:#fff8e6;
   border-color:#ad7846;
   border-bottom-width:4px;
@@ -431,7 +438,7 @@
   box-shadow:inset 0 2px #fffdf5;
 }
 
-.game .puzzle[data-assembled=true] .slot b {
+.puzzle[data-assembled=true] .slot b {
   background:#795031;
   border-radius:2px;
   box-shadow:inset 0 2px #9d6c43, 0 2px #4e2c1b;
