@@ -479,7 +479,7 @@ function Biodata({ user, setUser, rewards, pending, beli }) {
       </div>
       <div className="baris character-heading">
         <b>Pilih karaktermu</b>
-        <span className="diamond-balance" role="status">Saldo <Diamonds amount={rewards.balance} /></span>
+        <span className="diamond-balance" role="status"><Diamonds amount={rewards.balance} /></span>
       </div>
       <div className="pilih diamond-characters">
         {KARAKTER.map(([nama], i) => rewards.owned.includes(i) ? (

@@ -46,7 +46,7 @@ export function StudentDiamonds({ children }) {
 export function DiamondMissions() {
   return <StudentDiamonds>{({ balance, missions }, pending, change) => (
     <section className="kartu diamond-missions">
-      <p className="diamond-balance" role="status">Saldo <Diamonds amount={balance} /></p>
+      <p className="diamond-balance" role="status"><Diamonds amount={balance} /></p>
       {missions.every(({ target }) => target === 0) && <p>Misi tersedia saat kelas memiliki soal aktif.</p>}
       {missions.map(({ id, label, progress, target, reward, complete, claimed }) => (
         <div key={id} className="diamond-mission">
