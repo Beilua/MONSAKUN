@@ -1,20 +1,21 @@
+// memandu siswa mengenali halaman dengan menyorot elemen antarmuka pada setiap langkah
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Sprite } from "./Companion.jsx";
 
-// Urutan panduan awal: memilih teman, mengenal peta, lalu memulai latihan.
+// menyimpan urutan langkah dan elemen sasaran yang disorot
 export const tourSteps = [
   { page: "beranda", target: ".pet-choices", title: "Pilih temanmu",
     text: "Pilih Kucing, Ayam, atau Hamster. Ketuk temanmu saat bermain untuk membuka petunjuk." },
   { page: "peta", target: ".castle .floor[aria-current=step]", title: "Jelajahi perpustakaan",
     text: "Pilih ruangan yang terbuka. Selesaikan soal untuk membuka ruangan berikutnya." },
-  { page: "beranda", target: ".home-quest .pixel-button", title: "Mulai latihan pecahan",
-    text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu isi pecahan yang kosong." },
+  { page: "beranda", target: ".home-quest .pixel-button", title: "Cara Bermain",
+    text: "Coba satu soal sebelum memulai petualangan." },
 ];
 
-// Dialog panduan menyorot target aktif; juga mengelola fokus dan opsi suara browser.
-export default function StudentTour({ step, pet, next, close }) {
+export default function StudentTour({ step, pet, next, close, children }) {
   const { title, text, target } = tourSteps[step];
+  const practice = step === tourSteps.length - 1;
   const dialog = useRef(null);
   const heading = useRef(null);
   const shade = useRef(null);
@@ -29,7 +30,9 @@ export default function StudentTour({ step, pet, next, close }) {
     panel.showModal();
     heading.current.focus({ preventScroll: true });
 
+    // mengukur elemen sasaran agar sorotan mengikuti ukuran dan posisi terbaru
     function update(recenter = false) {
+      if (practice) return;
       const element = dashboard.querySelector(target);
       const available = panel.getBoundingClientRect().top - 8;
       const boundsBefore = element?.getBoundingClientRect();
@@ -65,8 +68,9 @@ export default function StudentTour({ step, pet, next, close }) {
       window.speechSynthesis?.cancel();
       panel.close();
     };
-  }, [target]);
+  }, [target, practice]);
 
+  // menggunakan sintesis suara peramban untuk membacakan panduan dalam bahasa indonesia
   function read() {
     setSpeechStatus("");
     window.speechSynthesis.cancel();
@@ -82,7 +86,7 @@ export default function StudentTour({ step, pet, next, close }) {
 
   return <>
     {createPortal(<div ref={shade} className="tour-shade" aria-hidden="true"/>, document.body)}
-    <dialog ref={dialog} className="kartu student-tour" aria-labelledby="tour-title" aria-describedby="tour-text"
+    <dialog ref={dialog} className={`kartu student-tour${practice ? " tour-practice" : ""}`} aria-labelledby="tour-title" aria-describedby="tour-text"
       onCancel={event => { event.preventDefault(); close(); }}>
       <div className="tour-message">
         <Sprite pet={pet} happy />
@@ -94,8 +98,9 @@ export default function StudentTour({ step, pet, next, close }) {
       <div className="tour-actions">
         {canSpeak && <button type="button" onClick={read}>Bacakan petunjuk</button>}
         <button type="button" onClick={() => close()}>Lewati</button>
-        <button type="button" className="utama" onClick={next}>{step === tourSteps.length - 1 ? "Siap!" : "Lanjut"}</button>
+        {!practice && <button type="button" className="utama" onClick={next}>Lanjut</button>}
       </div>
+      {children}
       {speechStatus && <p role="status">{speechStatus}</p>}
     </dialog>
   </>;

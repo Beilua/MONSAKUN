@@ -1,3 +1,4 @@
+// menjalankan pemeriksaan koneksi dan kesiapan skema supabase dari terminal
 import { loadEnv } from "./load-env.js";
 import { readConfig } from "./config.js";
 import { createStore } from "./store.js";

@@ -1,3 +1,4 @@
+// menguji alur api dengan proses server dan data sementara termasuk simulasi layanan supabase
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { execFile } from "node:child_process";
@@ -22,12 +23,15 @@ Object.assign(process.env, {
   ADMIN_CLASS: "4A", REGISTRATION_CLASS: "",
 });
 
+// memeriksa isi bank soal sebelum menggunakannya untuk pengujian permainan
 const bank = buatSoal();
 assert.equal(bank.length, 50);
 for (let l = 1; l <= 5; l++) assert.equal(bank.filter((q) => q.level === l).length, 10);
 for (const q of bank) {
   assert.equal(new Set(q.cards).size, q.cards.length, q.id + " kartu kembar");
-  assert.equal(q.cards.length, q.solutions[0].length + 2, q.id);
+  assert.ok(q.cards.length <= 7, q.id);
+  assert.ok(new Set(q.solutions.map(route => [...route].sort().join())).size >= 2, q.id);
+  assert.ok(new Set(q.solutions.flat()).size < q.cards.length, q.id);
 }
 assert.equal(hitungPoin({ salah: 0, detik: 30, streakSebelumnya: 3, level: 3 }).poin, 198);
 assert.deepEqual([0, 1, 2, 3, 7].map((salah) => hitungPoin({ salah, detik: 99, streakSebelumnya: 0, level: 1 }).poin), [100, 80, 60, 40, 40]);
@@ -43,6 +47,7 @@ assert.ok(!isianBenar("1/7 dan bukan 3/7", ["1/7, 3/7"]));
 assert.ok(!isianBenar("1/2", ["antara:salah:2/3"]));
 const contoh = (t) => (t.startsWith("antara:") ? "5/12" : t);
 
+// memastikan pemuatan modul server tidak langsung menjalankan layanan
 const importOnly = await runNode(process.execPath, ["--input-type=module", "-e",
   'await import("./server/index.js");'], {
   env: { ...process.env, PORT: "invalid" }, timeout: 3_000,
@@ -50,6 +55,7 @@ const importOnly = await runNode(process.execPath, ["--input-type=module", "-e",
 assert.equal(importOnly.stdout, "");
 assert.equal(importOnly.stderr, "");
 
+// menyiapkan aset sementara untuk memeriksa respons berkas statis
 const assets = join(dataDir, "assets");
 await mkdir(assets);
 await copyFile("client/public/audio/mixkit-select-click-1109.wav", join(assets, "sound.wav"));
@@ -111,6 +117,7 @@ try {
   const masuk = (role, id, password) => call("/auth/login", "POST", { role, id, password });
   assert.equal((await call("/levels")).status, 401);
   assert.equal((await call("")).status, 404);
+  // memeriksa penanganan metode dan isi permintaan yang tidak sesuai
   const wrongMethod = await raw("/levels", "{}");
   assert.equal(wrongMethod.status, 405);
   assert.equal(wrongMethod.headers.get("allow"), "GET");
@@ -131,8 +138,9 @@ try {
   assert.equal((await fetch(base + "/api/auth/login", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: streaming, duplex: "half",
   })).status, 413);
-  assert.equal((await masuk("siswa", "000123", "salah")).status, 401);
-  assert.equal((await masuk("siswa", "000123", "siswa123")).status, 200);
+  assert.equal((await masuk("siswa", "000123", "siswa123")).status, 401);
+  assert.equal((await masuk("siswa", "Siswa Contoh", "salah")).status, 401);
+  assert.equal((await masuk("siswa", "Siswa Contoh", "siswa123")).status, 200);
   assert.equal((await call("/admin/students")).status, 403);
   assert.equal((await call("/levels/2/questions")).status, 403);
   assert.equal((await call("/levels/0x1/questions")).status, 404);
@@ -140,6 +148,13 @@ try {
   assert.equal((await call(first + "/answer", "POST", { susunan: bank[0].solutions[0] })).status, 409);
   assert.equal((await call("/me", "PUT", { hobi: {}, karakter: 8 })).status, 400);
   assert.equal((await call("/me", "PUT", { karakter: 8 })).status, 400);
+  const initialRewards = await call("/rewards");
+  assert.deepEqual(initialRewards.owned, [1]);
+  assert.equal(initialRewards.balance, 0);
+  assert.equal((await call("/rewards/claim", "POST", { id: "first-questions" })).status, 409);
+  assert.equal((await call("/rewards/characters", "POST", { karakter: 4 })).status, 409);
+  assert.equal((await call("/me", "PUT", { karakter: 4 })).status, 403);
+  // menguji pemilihan teman dan pelaporan status pendamping
   const choosePet = (id, revision) => call("/companion", "PUT", { id, revision });
   assert.deepEqual((await call("/levels")).companion, { id: null, revision: 0, switches: 0 });
   assert.equal((await choosePet("owl", 0)).status, 400);
@@ -152,22 +167,37 @@ try {
   const lv1 = (await call("/levels/1/questions")).questions;
   assert.ok(!["solutions", "jawaban", "terima"].some((k) => k in lv1[0]), "kunci bocor");
 
-  assert.equal((await call("/surveys")).early.id, "early");
-  assert.equal((await call("/surveys/5", "POST", { answer: 1 })).status, 409);
+  // menguji daftar survei awal dan pengisian beberapa survei lebih dini
+  const surveysAtStart = await call("/surveys");
+  assert.equal(surveysAtStart.early.id, "early");
+  const checkpoints = ["5", "10", "15", "20", "25", "30", "35", "40", "45", "final"];
+  assert.deepEqual(surveysAtStart.remaining.map(({ id }) => id), ["early", ...checkpoints]);
+  assert.equal((await call("/surveys/50", "POST", { answer: 1 })).status, 409);
+  const answeredAhead = ["15", "final"];
+  for (const id of answeredAhead) {
+    const saved = await call(`/surveys/${id}`, "POST", { answer: 1 });
+    assert.equal(saved.status, 200);
+    assert.ok(saved.remaining.every((survey) => survey.id !== id));
+  }
   assert.equal((await call("/surveys/early", "POST", { answer: 1 })).earlyAnswered, true);
   assert.equal((await call("/admin/surveys")).status, 403);
 
-  // semua 50 soal dikerjakan sampai selesai
+  // menuntaskan lima puluh soal sambil memeriksa penilaian dan pemicu survei
   let total = 0;
   for (const [n, q] of bank.entries()) {
     const url = `/questions/${q.id}`;
-    assert.equal((await call(url + "/start", "POST", {})).status, 200, q.id);
+    const started = await call(url + "/start", "POST", {});
+    assert.equal(started.status, 200, q.id);
+    assert.deepEqual(started.question.pilihan, q.pilihan);
+    assert.equal(started.question.umpan_balik, undefined);
     if (n === 0) {
       assert.equal((await call(url + "/answer", "POST", { isian: "1/4" })).status, 409);
-      const salah = await call(url + "/answer", "POST", { susunan: [...q.solutions[0]].reverse() });
+      const salah = await call(url + "/answer", "POST", { susunan: [q.cards.findIndex((_, i) => !q.solutions.flat().includes(i)), ...q.solutions[0].slice(1)] });
       assert.equal(salah.salah, 1);
     }
-    assert.equal((await call(url + "/answer", "POST", { susunan: q.solutions.at(-1) })).tersusun, true, q.id);
+    for (const susunan of q.solutions) {
+      assert.equal((await call(url + "/answer", "POST", { susunan })).tersusun, true, q.id);
+    }
     const answer = () => call(url + "/answer", "POST", { isian: contoh(q.terima[0]) });
     let r;
     if (n === 0) {
@@ -179,12 +209,13 @@ try {
       r = await answer();
     }
     assert.equal(r.selesai, true, q.id);
+    assert.equal(r.pesan, q.umpan_balik);
     if (n === 0) assert.equal(r.poin, 80);
     if (n === 1) assert.equal(r.poin, 110);
     if (n === 4) assert.equal(r.poin, 132);
     total += r.poin;
-    if ((n + 1) % 5 === 0) {
-      const checkpoint = n === 49 ? "final" : String(n + 1);
+    const checkpoint = n === 49 ? "final" : String(n + 1);
+    if ((n + 1) % 5 === 0 && !answeredAhead.includes(checkpoint)) {
       assert.equal(r.survey.id, checkpoint);
       assert.equal((await call("/surveys")).required.id, checkpoint);
       if (bank[n + 1]) {
@@ -199,6 +230,8 @@ try {
       const retries = await Promise.all([1, 1].map((answer) =>
         call(`/surveys/${checkpoint}`, "POST", { answer })));
       assert.ok(retries.every((result) => result.status === 200 && result.required === null));
+      assert.deepEqual(retries[0].remaining.map(({ id }) => id),
+        checkpoints.slice((n + 1) / 5).filter((id) => !answeredAhead.includes(id)));
     } else {
       assert.equal(r.survey, null);
     }
@@ -209,11 +242,28 @@ try {
       assert.equal(board.me.selesai, 19);
     }
   }
+  assert.deepEqual((await call("/surveys")).remaining, []);
   assert.equal((await call(`/questions/${bank[0].id}/answer`, "POST", { isian: "1/4" })).poin, 0);
+  // memeriksa hasil peringkat setelah seluruh bank soal selesai
   const { ranking: [r1], me } = await call("/leaderboard");
   assert.equal(r1.peringkat, 1); assert.equal(me.skor, total); assert.equal(r1.rata, Math.round((total / 50) * 10) / 10);
   assert.deepEqual(Object.keys(r1).sort(), ["karakter", "layak", "nama", "peringkat", "rata", "saya"]);
   assert.equal((await call("/levels")).levels[0].bintang, 3);
+  const allRewards = await call("/rewards");
+  assert.equal(allRewards.missions.length, 5);
+  assert.ok(allRewards.missions.every(mission => mission.complete));
+  const claim = id => call("/rewards/claim", "POST", { id });
+  const buy = karakter => call("/rewards/characters", "POST", { karakter });
+  const firstClaim = await Promise.all([claim("first-questions"), claim("first-questions")]);
+  assert.ok(firstClaim.every(result => result.balance === 10));
+  const firstPurchase = await Promise.all([buy(4), buy(4)]);
+  assert.ok(firstPurchase.every(result => result.balance === 0 && result.owned.includes(4)));
+  for (const mission of allRewards.missions.slice(1)) await claim(mission.id);
+  assert.equal((await call("/rewards")).balance, 60);
+  for (const character of [0, 2, 3, 5, 6, 7]) await buy(character);
+  const spent = await call("/rewards");
+  assert.equal(spent.balance, 0);
+  assert.equal(new Set(spent.owned).size, 8);
   assert.equal((await call("/me", "PUT", { hobi: "membaca", karakter: 4 })).user.hobi, "membaca");
 
   const earned = (await call("/levels")).companion.switches;
@@ -222,12 +272,14 @@ try {
   assert.ok(switches.every((r) => r.companion.switches === earned - 1));
   assert.equal((await choosePet("chicken", 1)).status, 409);
   await call("/auth/logout", "POST", {});
-  await masuk("siswa", "000123", "siswa123");
+  await masuk("siswa", "Siswa Contoh", "siswa123");
   assert.deepEqual((await call("/levels")).companion, { id: "hamster", revision: 2, switches: earned - 1 });
   assert.equal((await call("/me")).user.karakter, 4);
+  assert.equal((await call("/rewards")).owned.length, 8);
 
+  const veteranCookie = cookie;
+  // menguji pendaftaran siswa termasuk pendaftaran bersamaan dengan nama sama
   const reg = (o) => call("/auth/register", "POST", { nama: "Sari Dewi", password: "rahasia1", ...o });
-  assert.equal((await reg({ nama: "guru" })).status, 409);
   assert.equal((await reg({ password: "123" })).status, 400);
   const r = await reg({ role: "guru" });
   assert.equal(r.user.role, "siswa"); assert.ok(!("password" in r.user));
@@ -251,17 +303,18 @@ try {
   assert.equal(surveys.find((survey) => survey.id === "final").counts[1], 1);
   assert.ok(surveys.every((survey) => survey.counts.reduce((sum, count) => sum + count, 0) === 1));
   assert.equal((await call(`/admin/students/${r.user.id}`, "PUT", {
-    username: "Sari Dewi", nama: "Sari Dewi", password: "sandi-baru",
+    nama: "Sari Dewi", password: "sandi-baru",
   })).status, 200);
   assert.equal((await call("/me", "GET", undefined, beforeReset)).status, 401);
   assert.equal((await masuk("siswa", "Sari Dewi", "rahasia1")).status, 401);
   assert.equal((await masuk("siswa", "Sari Dewi", "sandi-baru")).status, 200);
   const afterReset = cookie;
   cookie = teacherCookie;
-  assert.equal((await call("/admin/students", "POST", { username: "000124", nama: "Budi", kelas: "4A", password: "rahasia1" })).status, 200);
-  assert.equal((await call("/admin/students", "POST", { username: "000124", nama: "X", password: "rahasia1" })).status, 409);
+  assert.equal((await call("/admin/students", "POST", { nama: "Budi", kelas: "4A", password: "rahasia1" })).status, 200);
+  assert.equal((await call("/admin/students", "POST", { nama: "Budi", password: "rahasia1" })).status, 409);
   const s = (await call("/admin/students?search=budi")).students;
-  assert.equal(s.length, 1); assert.ok(!("password" in s[0]));
+  assert.equal(s.length, 1); assert.ok(!("password" in s[0])); assert.ok(!("username" in s[0]));
+  // menyiapkan data untuk pengujian penerbitan dan benturan nomor soal
   const payload = {
     level: "1", nomor: "11", model: "m", jawaban: "2", terima: ["2"], cards: ["a", "b", "c"], solutions: [[0, 1, 2]],
   };
@@ -270,6 +323,12 @@ try {
   const created = await Promise.all([call("/admin/questions", "POST", payload), call("/admin/questions", "POST", payload)]);
   assert.deepEqual(created.map((x) => x.status).sort(), [200, 409]);
   const baru = created.find((x) => x.status === 200).question;
+  const levelOneBank = await call("/admin/questions?level=1&page=1&limit=1");
+  assert.equal(levelOneBank.nextNumber, 12);
+  assert.equal((await call("/levels/2/questions", "GET", undefined, veteranCookie)).status, 200);
+  assert.equal((await call("/levels/2/questions", "GET", undefined, afterReset)).status, 403);
+  const veteranLevels = (await call("/levels", "GET", undefined, veteranCookie)).levels;
+  assert.deepEqual([veteranLevels[0].done, veteranLevels[0].total, veteranLevels[1].terbuka], [10, 11, true]);
   const gamePath = `/questions/${baru.id}`;
   const adminPath = `/admin/questions/${baru.id}`;
   assert.equal((await call(gamePath + "/start", "POST", {}, afterReset)).status, 200);
@@ -283,6 +342,38 @@ try {
   assert.deepEqual((await call("/leaderboard", "GET", undefined, afterReset)).me, beforeArchive);
   assert.equal((await call(gamePath + "/start", "POST", {}, afterReset)).hasil, "2");
   assert.ok(!(await call("/levels/1/questions", "GET", undefined, afterReset)).questions.some((q) => q.id === baru.id));
+
+  // menguji pilihan ganda serta salinan soal setelah guru menyunting jawaban
+  const pilihan = { ...payload, pilihan: ["2", "3", "4"], umpan_balik: "Dua adalah jawaban awal." };
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, pilihan: ["2", "3"] })).status, 400);
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, pilihan: ["2", " 2 ", "4"] })).status, 400);
+  assert.equal((await call("/admin/questions", "POST", { ...pilihan, jawaban: "5" })).status, 400);
+  const multiple = await call("/admin/questions", "POST", pilihan);
+  assert.equal(multiple.status, 200);
+  const multipleGame = `/questions/${multiple.question.id}`;
+  const multipleAdmin = `/admin/questions/${multiple.question.id}`;
+  assert.deepEqual((await call(multipleGame + "/start", "POST", {}, afterReset)).question.pilihan, pilihan.pilihan);
+  const edited = { ...pilihan, pilihan: ["7", "8", "9"], jawaban: "8", umpan_balik: "Delapan adalah jawaban baru." };
+  const saved = await call(multipleAdmin, "PUT", edited);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.question.terima, ["8"]);
+  assert.equal((await call(multipleGame + "/answer", "POST", { susunan: [0, 1, 2] }, afterReset)).tersusun, true);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "2" }, afterReset)).pesan, pilihan.umpan_balik);
+  assert.equal((await masuk("siswa", "Budi", "rahasia1")).status, 200);
+  const choiceStudentCookie = cookie;
+  cookie = teacherCookie;
+  const startedEdited = await call(multipleGame + "/start", "POST", {}, choiceStudentCookie);
+  assert.deepEqual(startedEdited.question.pilihan, edited.pilihan);
+  assert.equal(startedEdited.question.umpan_balik, undefined);
+  assert.equal((await call(multipleGame + "/answer", "POST", { susunan: [0, 1, 2] }, choiceStudentCookie)).tersusun, true);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "7" }, choiceStudentCookie)).benar, false);
+  assert.equal((await call(multipleGame + "/answer", "POST", { isian: "8" }, choiceStudentCookie)).pesan, edited.umpan_balik);
+  const cleared = await call(multipleAdmin, "PUT", { ...payload, pilihan: null, umpan_balik: "" });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.question.pilihan, null);
+  assert.equal(cleared.question.umpan_balik, null);
+  assert.equal((await call(multipleAdmin, "DELETE")).status, 200);
+
   assert.equal((await call(`/admin/students/${s[0].id}`, "DELETE")).status, 200);
   assert.equal((await call(first + "/start", "POST", {}, afterReset)).status, 200);
   assert.equal((await call(`/admin/students/${r.user.id}`, "DELETE")).status, 200);
@@ -291,6 +382,7 @@ try {
   assert.ok(db.sessions.every((entry) => entry.user_id !== r.user.id));
   assert.ok(db.progress.every((entry) => entry.question_id !== baru.id && entry.student_id !== r.user.id));
 
+  // mengubah data uji agar menyerupai versi sebelum pemisahan kelas dan salinan soal
   const legacyClasses = structuredClone(db);
   const legacyStudent = legacyClasses.users.find((u) => u.role === "siswa");
   delete legacyStudent.mascot;
@@ -321,6 +413,7 @@ try {
   await assert.rejects(start({ LOCAL_DEMO: "", DATA_FILE: migrated }), {
     stderr: /Akun guru masih memakai sandi demo/,
   });
+  // menguji proses mulai server dengan konfigurasi di luar mode demo
   const secureStartup = (dataFile, oldCookie = "") => runNode(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { startServer } from "./server/startup.js";
@@ -367,6 +460,7 @@ try {
   await assert.rejects(start({ DATA_FILE: invalidLegacy }), { stderr: /Soal lama tidak valid: L1-1/ });
   assert.deepEqual(JSON.parse(await readFile(invalidLegacy, "utf8")), invalid);
 
+  // menyiapkan dua kelas untuk memeriksa pemisahan akses dan data
   const multiClass = join(dataDir, "multi-class.json");
   const fixture = structuredClone(db);
   const sourceTeacher = fixture.users.find((u) => u.role === "guru");
@@ -387,7 +481,7 @@ try {
       assert.deepEqual((await (await api("/admin/students", "GET", undefined, teacher)).json()).students, []);
       assert.deepEqual((await (await api("/admin/surveys", "GET", undefined, teacher)).json()).surveys, []);
       assert.deepEqual((await (await api("/admin/questions", "GET", undefined, teacher)).json()).questions, []);
-      const student = { username: "luar", nama: "Luar", password: "siswa-baru" };
+      const student = { nama: "Luar", password: "siswa-baru" };
       assert.equal((await api("/admin/students", "POST", { ...student, kelas: "4A" }, teacher)).status, 403);
       assert.equal((await api("/admin/students/" + process.env.FOREIGN_STUDENT, "DELETE", undefined, teacher)).status, 404);
       assert.equal((await api("/admin/questions/L1-1", "DELETE", undefined, teacher)).status, 404);
@@ -419,6 +513,7 @@ try {
   assert.equal(attempts.filter((x) => x.status === 401).length, 10);
   assert.equal(attempts.filter((x) => x.status === 429 && Number(x.headers.get("retry-after")) > 0).length, 2);
 
+  // menguji pemulihan antrean penyimpanan setelah penulisan gagal
   const backup = join(dataDir, "legacy.json");
   const local = createStore({ DATA_FILE: backup });
   await mkdir(backup + ".tmp");
@@ -450,7 +545,7 @@ try {
   const newStudent = { ...student, username: "student" };
   const firstSession = { id: "registered-session", user_id: student.id };
   await local.registerStudent(newStudent, firstSession);
-  const anotherStudent = { ...newStudent, id: "another-student", username: "another-student" };
+  const anotherStudent = { ...newStudent, id: "another-student", username: "another-student", nama: "Siswa lain" };
   await assert.rejects(local.registerStudent(anotherStudent, firstSession), { message: "23505" });
   assert.deepEqual(await local.list("users", { id: anotherStudent.id }), []);
   await local.registerStudent(anotherStudent, { id: "another-session" });
@@ -470,6 +565,7 @@ const blockedRegistration = Promise.withResolvers();
 const releaseRegistration = Promise.withResolvers();
 const releaseReadiness = Promise.withResolvers();
 let readinessChecks = 0;
+// menyimulasikan layanan rest supabase untuk pengujian adaptor dan kesiapan server
 const rest = createServer(async (req, res) => {
   const url = new URL(req.url, "http://test");
     const chunks = [];
@@ -493,7 +589,7 @@ const rest = createServer(async (req, res) => {
       res.end();
     }
     else if (url.pathname.endsWith("/users")) {
-      res.end(JSON.stringify(url.searchParams.has("username") || url.searchParams.has("id")
+      res.end(JSON.stringify(url.searchParams.has("nama") || url.searchParams.has("username") || url.searchParams.has("id")
         ? [] : [{ id: "teacher", role: "guru", username: "guru" }]));
     }
     else if (url.pathname.endsWith("/questions")) {
@@ -513,7 +609,7 @@ const rest = createServer(async (req, res) => {
       res.end(JSON.stringify({ retry_after: 0, count: 1 }));
     }
     else if (url.pathname.endsWith("/rpc/register_student")) {
-      if (body.student_row.username === "Simpan Lambat") {
+      if (body.student_row.nama === "Simpan Lambat") {
         blockedRegistration.resolve();
         await releaseRegistration.promise;
         res.statusCode = 503;
@@ -531,7 +627,7 @@ const rest = createServer(async (req, res) => {
   }
   res.setHeader("Content-Type", "application/json");
   if (req.method === "GET") {
-    // Simulasi batas baris cloud lebih kecil dari limit yang diminta server.
+    // menyimulasikan batas baris cloud yang lebih kecil dari batas yang diminta server
     const cursor = url.searchParams.get("id")?.slice(3) || "";
     res.end(JSON.stringify(rows.filter((row) => row.id > cursor).slice(0, 2)));
   }

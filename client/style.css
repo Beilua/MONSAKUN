@@ -1,5 +1,6 @@
-/* GAYA UMUM: tipografi, warna, tombol, formulir, responsivitas, dan halaman login. */
+/* menetapkan gaya dasar sekaligus tata letak halaman masuk dasbor dan permainan */
 @import url("https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@500;700;800&display=swap");
+/* menyamakan ukuran kotak serta gaya bawaan teks tombol dan latar halaman */
 * { box-sizing: border-box; }
 body { margin: 0; background: #12232d; color: #f4ead5; font-family: Nunito, sans-serif; }
 h1, h2 { font-family: "Pixelify Sans", monospace; margin: 0; color: #ffc857; }
@@ -28,7 +29,7 @@ input[type=checkbox] { min-height: 0; }
 .benar { color: #2f7a3a; font-weight: 800; }
 .memuat { text-align: center; padding: 40px; }
 
-/* halaman masuk: latar = Ruang Lilin (jalur kedua pada gambar) */
+/* menggunakan gambar ruang lilin sebagai latar halaman masuk */
 .login-page { min-height: 100vh; display: flex; flex-direction: column; background: #12232d url("/img/cover.jpg") no-repeat fixed center calc(50vh - 51.6vw) / 100vw auto; }
 @media (orientation: portrait) { .login-page { background-position: center 25%; background-size: cover; } }
 .login-bar, .login-footer { background: rgba(18, 12, 12, .45); backdrop-filter: blur(6px); text-align: center; color: #fff; }
@@ -66,7 +67,7 @@ input[type=checkbox] { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .geser, .auth form { transition: none; } }
 
-/* dasbor */
+/* menata navigasi dan konten utama dasbor */
 .dasbor { display: flex; flex-wrap: wrap; min-height: 100vh; }
 .sisi { flex: 1 1 210px; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; background: #1d140f; border-right: 4px solid #6b4226; }
 .sisi button { display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; color: #f4ead5; border: 0; font-weight: 600; }
@@ -139,7 +140,7 @@ td ol { margin: 0; padding-left: 18px; }
 .peta b { padding: 4px 12px 0; font: 500 20px "Pixelify Sans", monospace; color: #ffc857; }
 .peta span { padding: 0 12px; }
 
-/* permainan */
+/* menata panggung dan elemen dasar permainan */
 .game { max-width: 1200px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; animation: layar-masuk .24s ease-out both; }
 @keyframes layar-masuk { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .game h1 { font-size: 26px; }
@@ -158,7 +159,7 @@ td ol { margin: 0; padding-left: 18px; }
 }
 .game button.slot:disabled { opacity: 1; cursor: default; border-style: solid; }
 
-/* kartu yang bisa digeser */
+/* menandai kartu yang diangkat dan slot yang menjadi sasaran pemindahan */
 .slot { display: flex; align-items: center; gap: 12px; }
 .slot[data-isi=true], .soal { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .slot.atas { background: #ffe0a0; border-color: #8a3f2a; transform: scale(1.01); }
@@ -168,6 +169,7 @@ td ol { margin: 0; padding-left: 18px; }
 .soal.diangkat, .slot.diangkat { opacity: .35; }
 .bayangan { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) rotate(-2deg); max-width: min(340px, 80vw); padding: 14px 16px; border-radius: 10px; background: #ffd27a; color: #2a1608; font-weight: 800; box-shadow: 0 12px 28px rgba(0, 0, 0, .45); }
 
+/* menata tombol tindakan siswa dan kartu petunjuk di halaman catatan */
 .aksi-siswa, .langkah-panduan {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
@@ -193,19 +195,18 @@ td ol { margin: 0; padding-left: 18px; }
 .contoh-kartu span { background: #fff1cc; color: #392817; border-radius: 4px; padding: 8px 4px; font-weight: bold; }
 .contoh-pecahan { gap: 12px; font-size: 30px; }
 .contoh-pecahan span { width: 54px; aspect-ratio: 1; border: 4px solid #76a876; border-radius: 50%; background: conic-gradient(#ec8273 25%, #f3dfb5 25%); }
-.latihan-semangka { border-top: 1px solid #ad916c; padding-top: 12px; display: grid; gap: 12px; }
-.latihan-semangka h3 { margin: 0; }
-.susunan-latihan { margin: 0; padding-left: 2em; }
-.susunan-latihan li { padding: 5px; border-bottom: 1px dashed #ad916c; }
+.latihan-kelompok { border-top: 1px solid #ad916c; padding-top: 12px; display: grid; gap: 12px; }
+.latihan-kelompok h3 { margin: 0; }
 .panduan button:focus-visible, .aksi-siswa button:focus-visible { outline: 3px solid #135d84; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .latihan-semangka { animation: layar-masuk .2s ease-out; }
+  .latihan-kelompok { animation: layar-masuk .2s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dasbor .konten, .dasbor button { animation: none; transition: none; }
   .dasbor button:not(:disabled):hover { transform: none; }
 }
 
+/* menempatkan kontrol musik di sudut layar */
 .musik-latar {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));

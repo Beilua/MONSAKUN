@@ -1,5 +1,7 @@
-/* TAMPILAN PETUALANGAN: font lokal, peta, permainan, kartu, animasi, dan layout responsif. */
+/* menata peta kastel panduan interaktif koleksi hadiah dan umpan balik selama permainan */
+/* memuat fon untuk tampilan petualangan dan teks dasbor */
 @font-face { font-family:Journey; src:url("@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2"); font-weight:200 1000; font-display:swap }
+/* memuat fon untuk tampilan petualangan dan teks dasbor */
 @font-face { font-family:Library; src:url("@fontsource-variable/pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2"); font-weight:400 700; font-display:swap }
 :is(.beranda-piksel,.game),:is(.beranda-piksel,.game) :is(button,input,select) { font-family:Journey,sans-serif; font-size:16px }
 :is(.beranda-piksel,.game) :is(h1,h2,.papan) { font-family:Library,monospace }
@@ -17,7 +19,7 @@
   #submenu:not([hidden]) { display:grid; grid-column:1/-1; grid-template-columns:1fr 1fr; padding:6px; border:0; background:#402b1e }
 }
 
-/* A guide is temporary until the student chooses a companion. */
+/* menampilkan pemandu sementara sebelum siswa memilih teman */
 :is(.game,.beranda-piksel) button.guide {
   display:grid; place-items:center; position:relative; background:none; border:0;
   padding:0; box-shadow:none; flex:none; overflow:visible;
@@ -37,7 +39,7 @@
 }
 @keyframes joy { 50% { translate:0 -7px } }
 
-/* The castle is scenery on Beranda and the whole playable area on Peta. */
+/* menggunakan kastel sebagai latar beranda dan area interaktif pada peta */
 .beranda-piksel[data-page=beranda] { position:relative; isolation:isolate }
 .beranda-piksel[data-page=beranda]::before {
   content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
@@ -100,11 +102,11 @@
 .journey-progress progress { flex:1; min-width:0; accent-color:#a5531e; height:18px }
 .mission .model { min-width:0; flex:1; overflow-wrap:anywhere; font-size:18px; color:#542b13; padding:9px 12px; background:#fffaf0; border:2px solid #af7842; border-radius:8px }
 .game .kartu { gap:10px; font-size:17px; color:#432b19 }
-.game button.slot,.game button.soal { min-height:52px; font-size:16px; overflow-wrap:anywhere; padding:8px 12px }
-.game .slot { border:2px solid #976233; background:#fffdf4 }
-.game .slot b { flex:none; width:28px; line-height:28px; text-align:center; color:#fff6da; background:#6b4226; border-radius:5px }
-.game .slot.atas { background:#ffe39a; box-shadow:0 0 0 3px #ba650d,0 0 12px #f5a92e }
-.game .soal { background:#ffe2a3; border:2px solid #986432; box-shadow:0 3px #784321 }
+:is(.game,.latihan-kelompok) button.slot,:is(.game,.latihan-kelompok) button.soal { min-height:52px; font-size:16px; overflow-wrap:anywhere; padding:8px 12px }
+:is(.game,.latihan-kelompok) .slot { border:2px solid #976233; background:#fffdf4 }
+:is(.game,.latihan-kelompok) .slot b { flex:none; width:28px; line-height:28px; text-align:center; color:#fff6da; background:#6b4226; border-radius:5px }
+:is(.game,.latihan-kelompok) .slot.atas { background:#ffe39a; box-shadow:0 0 0 3px #ba650d,0 0 12px #f5a92e }
+:is(.game,.latihan-kelompok) .soal { background:#ffe2a3; border:2px solid #986432; box-shadow:0 3px #784321 }
 .game .retry { background:#ffedbf; border:2px solid #ad692e; padding:10px; border-radius:8px; flex-wrap:wrap }
 .retry > div { flex:1 1 170px }
 .game .field,.game input { min-width:0; max-width:100%; font-size:16px }
@@ -133,7 +135,7 @@
   .beranda-piksel .banner .info .guide .speech { left:-10px; right:auto }
   .beranda-piksel .banner.chapter-banner { padding:12px }
 }
-/* Leave space below the card tray so a successful drop can shorten it without jumping. */
+/* menjaga ruang di bawah tumpukan agar tata letak tidak melompat setelah kartu dipindahkan */
 @media(max-width:600px) {
   .game { padding-bottom:112px }
 }
@@ -141,7 +143,7 @@
   :is(.game,.beranda-piksel),:is(.game,.beranda-piksel) * { animation:none!important; transition:none!important }
 }
 
-/* Three rows of library sprites. */
+/* menata tiga baris gambar kecil perpustakaan */
 .library-icon {
   display:inline-block; flex:none; width:44px; aspect-ratio:1;
   background:url(/img/dashboard/library-icons.png) var(--col,5%) var(--row,5%)/326% auto no-repeat;
@@ -175,7 +177,7 @@
   .home-grid .home-links button { padding:0 8px }
 }
 
-/* Stretch only the straight sections. The panel and control centers use CSS colors. */
+/* meregangkan sisi lurus bingkai dan mengisi bagian tengah dengan warna */
 .home-grid :is(.home-quest,.home-pets,.home-progress) {
   border:7px solid transparent;
   border-image:url(/img/dashboard/oak-frame.png) 8% / 11px / 4px stretch;
@@ -186,7 +188,7 @@
 .home-grid .pet-choices button { padding:4px 0 }
 .home-grid .home-links .library-icon { width:36px }
 
-/* Hard-edged highlights and a solid lower face keep the buttons pixel-art. */
+/* membuat sorotan tajam dan sisi bawah padat agar tombol terlihat seperti seni piksel */
 :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)),
 .castle .floor .plaque {
   --button-face:#fff0c6;
@@ -244,7 +246,7 @@
   }
 }
 
-/* Shift the face down while keeping the hit area and surrounding layout fixed. */
+/* menggeser permukaan tombol saat ditekan sambil menjaga area klik dan tata letak */
 :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)):enabled:active,
 .castle .floor:active .plaque {
   border-top-width:5px;
@@ -266,11 +268,19 @@
   :is(.beranda-piksel,.game) button:not(:where(.guide,.floor,.slot)) { transition:none }
 }
 
+/* menempatkan dialog tur serta sorotan yang mengikuti elemen sasaran */
 .beranda-piksel .student-tour {
   position:fixed; inset:auto 0 max(12px, env(safe-area-inset-bottom)); margin:0 auto;
   width:min(calc(100% - 24px),520px); max-height:45dvh; overflow:auto;
   padding:14px; background:#fff3d9; color:#432b19;
 }
+.beranda-piksel .student-tour.tour-practice {
+  inset:0; margin:auto; width:min(calc(100% - 24px),640px); max-height:calc(100dvh - 24px);
+}
+.tour-practice .tour-actions { margin-block:8px }
+.latihan-kelompok .deretan { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.latihan-kelompok .soal { overflow-wrap:anywhere }
+.latihan-kelompok .slot:disabled { opacity:1; cursor:default; border-style:solid }
 .student-tour::backdrop { background:transparent }
 .student-tour:not([open]) { display:none }
 .tour-message { display:flex; align-items:center; gap:12px }
@@ -296,7 +306,7 @@
 .puzzle-hint h3,.puzzle-hint p { margin:0 }
 .puzzle-hint h3 { font-size:16px; margin-bottom:4px }
 .puzzle-hint p { font-size:15px }
-.game .slot[data-drop="true"] { border-color:#417043; box-shadow:inset 0 0 0 2px #417043; background:#ebf4d6 }
+:is(.game,.latihan-kelompok) .slot[data-drop="true"] { border-color:#417043; box-shadow:inset 0 0 0 2px #417043; background:#ebf4d6 }
 .celebration { position:relative }
 .chest-prize { display:flex; align-items:center; gap:6px; margin:0 }
 .chest-prize img,.accessory-slots img { width:48px; height:48px; image-rendering:pixelated }
@@ -319,6 +329,7 @@
 .beranda-piksel .accessory-slots button { display:grid; justify-items:center; gap:2px; width:100%; height:100%; padding:4px; font-size:14px; overflow-wrap:anywhere }
 .beranda-piksel .accessory-slots button:disabled { color:#5b4737; opacity:1 }
 .accessory-slots button[aria-pressed="true"] { outline:2px solid #407143; outline-offset:0 }
+/* menata peti yang dapat dibuka dan tampilan lemari hadiah */
 .pending-chests { display:flex; flex-wrap:wrap; gap:12px }
 .pending-chests li { display:flex; align-items:center; gap:8px }
 
@@ -392,6 +403,7 @@
 .answer-confetti { position:absolute; inset:64% 0 auto; z-index:-1 }
 .answer-confetti i { position:absolute; left:12%; width:6px; height:6px; animation:answer-burst .9s .12s ease-out both }
 .answer-confetti i:nth-child(even) { left:88% }
+/* menganimasikan partikel ketika jawaban benar */
 @keyframes answer-burst {
   0% { transform:translate(0,0); opacity:0 }
   18%,65% { opacity:1 }
@@ -408,4 +420,116 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .success-pop { display:none }
+}
+
+.puzzle[data-assembled=true] .model {
+  background:#fff0c6;
+  border-color:#99602f;
+  border-bottom-width:4px;
+  border-radius:4px;
+  box-shadow:inset 0 2px #fffbea;
+}
+
+.puzzle[data-assembled=true] .slot {
+  background:#fff8e6;
+  border-color:#ad7846;
+  border-bottom-width:4px;
+  border-radius:4px;
+  box-shadow:inset 0 2px #fffdf5;
+}
+
+.puzzle[data-assembled=true] .slot b {
+  background:#795031;
+  border-radius:2px;
+  box-shadow:inset 0 2px #9d6c43, 0 2px #4e2c1b;
+}
+
+.answer-form {
+  display:grid;
+  justify-items:start;
+  gap:14px;
+  padding:14px;
+  border:2px solid #ad7846;
+  border-bottom-width:5px;
+  border-radius:4px;
+  background:#fff4d8;
+}
+
+.answer-options {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+}
+
+.answer-options legend {
+  padding:0;
+  margin-bottom:8px;
+  font-weight:800;
+}
+
+.answer-options label {
+  position:relative;
+  display:grid;
+  min-width:64px;
+  max-width:100%;
+}
+
+.answer-options input {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+
+/* menata teks dan indikator pada pilihan jawaban */
+.answer-options span {
+  display:grid;
+  place-items:center;
+  min-height:52px;
+  padding:4px 14px;
+  border:2px solid #754523;
+  border-bottom-width:6px;
+  background:#fff0c6;
+  box-shadow:inset 0 2px #fffbea, inset -2px -2px #bc844b, 0 2px #754523;
+  color:#432610;
+  font-size:1.35rem;
+  font-weight:900;
+  overflow-wrap:anywhere;
+}
+
+@media (hover:hover) {
+  .answer-options input:enabled:hover + span { background:#fff7df }
+}
+
+.answer-options input:enabled:active + span,
+.answer-options input:checked + span {
+  border-top-width:5px;
+  border-bottom-width:3px;
+  background:#d7edaa;
+  border-color:#436331;
+  box-shadow:inset 0 2px #effacc, inset -2px -2px #9bb568, 0 1px #436331;
+}
+
+.answer-options input:focus-visible + span {
+  outline:3px solid #17658d;
+  outline-offset:2px;
+}
+
+.answer-options input:disabled { cursor:default }
+.answer-options input:disabled + span { opacity:.65 }
+
+@media (forced-colors:active) {
+  .answer-options input:checked + span { border-color:Highlight }
+}
+
+@media (max-width:480px) {
+  .answer-form > button { width:100% }
 }

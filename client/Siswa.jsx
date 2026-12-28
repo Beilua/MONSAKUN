@@ -1,11 +1,15 @@
+// mengatur navigasi dan data dasbor siswa serta menghubungkan permainan dengan peta dan halaman pendukung
 import Castle from "./Castle.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Companion from "./Companion.jsx";
+import PuzzleCards from "./PuzzleCards.jsx";
+import { playCue } from "./sounds.js";
+import AnswerChoices from "./AnswerChoices.jsx";
 import { PETS, companionState } from "../shared/companions.js";
 import Game from "./Game.jsx";
-import StudentSurvey from "./StudentSurvey.jsx";
-import { useStudentPlay } from "./StudentPlay.jsx";
+import { StudentSurveyPage } from "./StudentSurvey.jsx";
+import { DiamondMissions, Diamonds, StudentDiamonds } from "./StudentDiamonds.jsx";
 import { Wardrobe } from "./StudentRewards.jsx";
 import StudentTour, { tourSteps } from "./StudentTour.jsx";
 import { RUANG, KARAKTER, gambarKarakter } from "./tema.js";
@@ -27,6 +31,7 @@ function LibraryIcon({ name }) {
   return <i className={"library-icon " + name} aria-hidden="true"/>;
 }
 
+// menyajikan navigasi dasbor termasuk menu tambahan untuk layar sempit
 function Sidebar({ page, buka, logout }) {
   const [more, setMore] = useState(!primary.includes(page));
   const toggle = useRef(null);
@@ -58,11 +63,9 @@ function Sidebar({ page, buka, logout }) {
   );
 }
 
-// Dashboard siswa: navigasi, progres belajar, peta, koleksi, dan permainan.
-export default function Siswa({ user, setUser, keluar }) {
-  const { saved, write } = useStudentPlay();
-  // State utama dashboard: halaman aktif, level, survei, papan skor, dan error.
-  const [tour, setTour] = useState(() => saved.tour ? null : 0);
+export default function Siswa({ user, setUser, keluar, showOnboarding }) {
+  const [tour, setTour] = useState(() => showOnboarding ? 0 : null);
+  // simpan halaman aktif ringkasan progres dan keadaan papan peringkat pada dasbor
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
   const [survey, setSurvey] = useState(null);
@@ -73,6 +76,7 @@ export default function Siswa({ user, setUser, keluar }) {
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+  // pisahkan teman yang tersimpan dari pilihan yang masih menunggu konfirmasi
   const [petState, setPetState] = useState(() => companionState(user));
   const [pendingPet, setPendingPet] = useState(null);
   const [savingPet, setSavingPet] = useState(false);
@@ -81,17 +85,20 @@ export default function Siswa({ user, setUser, keluar }) {
   const refresh = useRef(0);
 
   useEffect(() => {
+    // pasang pendengar tombol escape hanya selama konfirmasi keluar tampil
     if (!konfirmasiKeluar) return;
     const tutupDenganEscape = (e) => { if (e.key === "Escape") setKonfirmasiKeluar(false); };
     window.addEventListener("keydown", tutupDenganEscape);
     return () => window.removeEventListener("keydown", tutupDenganEscape);
   }, [konfirmasiKeluar]);
 
-  // Muat level dan leaderboard bersamaan; nomor request mengabaikan respons yang sudah kedaluwarsa.
+  // memuat ulang level dan informasi teman serta membatalkan hasil permintaan yang sudah usang
   const muat = useCallback(() => {
     const request = ++refresh.current;
+    // minta ringkasan level dan papan peringkat secara bersamaan agar tampilan siap dalam satu pembaruan
     Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
       .then(([a, b]) => {
+        // abaikan respons jika pemuatan baru sudah dimulai
         if (request !== refresh.current) return;
         setPetState(a.companion); setLevels(a.levels); setSurvey(a.survey); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
       })
@@ -101,20 +108,22 @@ export default function Siswa({ user, setUser, keluar }) {
   }, [rankingPage]);
   useEffect(muat, [muat]);
 
+  // menutup tur dan dapat mengembalikan fokus ke tombol pembukanya
   function closeTour(restoreFocus = true) {
     if (tour === null) return;
     setTour(null);
-    write("tour", "1");
     if (restoreFocus) {
       const selector = tourSteps[tour].target;
       requestAnimationFrame(() => {
         const target = document.querySelector(selector);
+        // pilih tombol dalam area yang disorot atau kembali ke tombol navigasi aktif
         const control = target?.matches("button") ? target : target?.querySelector("button:not(:disabled)");
         (control ?? document.querySelector(".navigasi-siswa[aria-current]"))?.focus();
       });
     }
   }
 
+  // membuka halaman sasaran untuk langkah panduan berikutnya
   function advanceTour() {
     if (tour === tourSteps.length - 1) return closeTour();
     window.scrollTo(0, 0);
@@ -122,22 +131,23 @@ export default function Siswa({ user, setUser, keluar }) {
     setPage(tourSteps[tour + 1].page);
   }
 
-  // Mulai level kecuali ada survei wajib yang harus diselesaikan lebih dulu.
+  // menetapkan level yang akan dimainkan setelah siswa memilih ruang
   function startLevel(level) {
+    // arahkan siswa ke survei wajib sebelum membuka permainan
     if (survey?.required) return buka("survei");
     closeTour(false);
     setMain(level);
   }
 
+  // berpindah halaman dasbor dan mengembalikan gulir ke bagian atas
   function buka(halaman) {
-    // Tutup tutorial, pindah menu, kembali ke atas, lalu segarkan data dashboard.
     closeTour(false);
     window.scrollTo(0, 0);
     setPage(halaman);
     muat();
   }
 
-  // Simpan pilihan teman ke server dan perbarui data yang terlihat di dashboard.
+  // menyimpan pilihan teman dengan nomor revisi agar perubahan lama tidak menimpa pilihan terbaru
   async function savePet(pet) {
     setSavingPet(true);
     setPetError("");
@@ -156,15 +166,18 @@ export default function Siswa({ user, setUser, keluar }) {
     }
   }
 
+  // tampilkan permainan sebagai layar tersendiri dan muat ulang dasbor ketika selesai
   if (main) {
     return <Game key={main} companion={companion} level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
   }
 
+  // menyiapkan angka ringkasan dari papan peringkat atau data level yang tersedia
   const skor = saya?.skor ?? levels.reduce((n, l) => n + l.skor, 0);
   const tuntas = levels.filter((l) => l.done === l.total).length;
   const soalSelesai = levels.reduce((n, l) => n + l.done, 0);
   const totalSoal = levels.reduce((n, l) => n + l.total, 0);
+  // sarankan level terbuka pertama yang belum selesai
   const berikut = levels.find((l) => l.terbuka && l.done < l.total) || levels[0];
   const bintang = levels.reduce((n, l) => n + l.bintang, 0);
   const rata = saya ? saya.rata.toFixed(1) : "0";
@@ -185,15 +198,18 @@ export default function Siswa({ user, setUser, keluar }) {
           </div>
         </header>}
         <div className="konten" key={page}>
-          {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour} />}
+          {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour}>
+            {tour === tourSteps.length - 1 && <LatihanKelompok selesai={advanceTour} />}
+          </StudentTour>}
           {error && <p className="error" role="alert">{error}</p>}
 
+          {/* beranda merangkum misi berikutnya pilihan teman dan kemajuan siswa */}
           {page === "beranda" && (
             <div className="home-grid">
               {berikut && (
                 <section className="home-quest">
                   <div>
-                    <p className="home-label"><LibraryIcon name="lantern"/>Level {berikut.level} · Petualangan pecahan</p>
+                    <p className="home-label"><LibraryIcon name="lantern"/>Level {berikut.level} · Petualangan matematika</p>
                     <h2>{RUANG[berikut.level - 1]?.[0] || `Level ${berikut.level}`}</h2>
                     <progress className="quest-progress" aria-label="Progres level" value={berikut.done} max={berikut.total || 1} />
                     <p>{berikut.done} dari {berikut.total} soal selesai</p>
@@ -240,8 +256,12 @@ export default function Siswa({ user, setUser, keluar }) {
             </div>
           )}
 
-          {page === "biodata" && <Biodata user={user} setUser={setUser} />}
+          {page === "biodata" && <StudentDiamonds>{(rewards, pending, change) =>
+            <Biodata user={user} setUser={setUser} rewards={rewards} pending={pending}
+              beli={karakter => change("/rewards/characters", { karakter })} />
+          }</StudentDiamonds>}
 
+          {/* ringkasan menampilkan progres tiap level dan pencapaian keseluruhan */}
           {page === "ringkasan" && (
             <section className="kartu">
               <div className="angka">
@@ -257,18 +277,9 @@ export default function Siswa({ user, setUser, keluar }) {
             </section>
           )}
 
-          {page === "misi" && (
-            <section className="kartu">
-              {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
-                ["Kumpulkan 12 bintang", bintang, 12], ["Selesaikan semua soal", soalSelesai, totalSoal || 1]].map(([nama, v, max]) => (
-                <div key={nama}>
-                  <div className="baris"><b>{nama}</b><span>{Math.min(v, max)} / {max}</span></div>
-                  <progress value={Math.min(v, max)} max={max} />
-                </div>
-              ))}
-            </section>
-          )}
+          {page === "misi" && <DiamondMissions />}
 
+          {/* lemari dan koleksi menampilkan aksesori serta pencapaian perjalanan */}
           {page === "koleksi" && <Wardrobe pet={companion} levels={levels} />}
           {page === "koleksi" && (
             <section className="kartu koleksi">
@@ -280,26 +291,22 @@ export default function Siswa({ user, setUser, keluar }) {
             </section>
           )}
 
+          {/* papan peringkat membandingkan hasil siswa dalam kelas */}
           {page === "skor" && <>
             <Podium ranking={ranking} firstPage={rankingPage === 1} />
             <Pagination page={rankingPage} more={rankingMore} change={setRankingPage} />
           </>}
 
+          {/* peta menyediakan pintu masuk ke ruangan yang tersedia */}
           {page === "peta" && (
             <Castle levels={levels} pet={companion} start={startLevel} touring={tour !== null} />
           )}
 
-          {page === "survei" && ((survey?.required || survey?.early) ?
-            <StudentSurvey key={(survey.required ?? survey.early).id} survey={survey.required ?? survey.early}
-              companion={companion} onSubmit={(next) => { ++refresh.current; setSurvey(next); }} /> :
-            <section className="kartu survey-card" role="status">
-              {!survey ? error || "Memuat survei…" : survey.earlyAnswered ? "Terima kasih sudah berbagi pengalamanmu!" : "Belum ada survei yang perlu diisi."}
-            </section>)}
-          {page === "catatan" && <Tutorial karakter={user.karakter} replayTour={() => {
-            setTour(0);
-            setPage("beranda");
-            window.scrollTo(0, 0);
-          }} />}
+          {/* halaman survei menyediakan akses ke pertanyaan yang belum dijawab */}
+          {page === "survei" && <StudentSurveyPage status={survey} error={error} companion={companion}
+            onSubmit={(next) => { ++refresh.current; setSurvey(next); }} />}
+          {/* catatan menggabungkan panduan latihan dan tombol untuk membuka tur */}
+          {page === "catatan" && <Tutorial karakter={user.karakter} />}
           {page === "catatan" && (
             <section className="kartu">
               <h2>Poin dan peringkat</h2>
@@ -329,18 +336,19 @@ export default function Siswa({ user, setUser, keluar }) {
   );
 }
 
-// Contoh L1-1. Hanya soal latihan ini yang disertakan di klien.
-const KARTU_LATIHAN = [
-  "Sebuah semangka dipotong jadi 4 bagian, tapi ukurannya beda-beda.",
-  "Dina mengambil 4 bagian.",
-  "Bagian semangka yang diambil Dina bernilai pecahan __.",
-  "Sebuah semangka dipotong jadi 4 bagian sama besar.",
-  "Dina mengambil 1 bagian.",
-];
-const URUTAN_LATIHAN = [3, 4, 2];
+const SOAL_LATIHAN = { model: "Jumlah pensil dalam 3 kotak", slot: 3, cards: [
+  "Hitung 3 + 4.",
+  "Ada 3 kotak. Tiap kotak berisi 4 pensil.",
+  "Jumlah semua pensil adalah __.",
+  "Hitung 4 + 4 + 4.",
+  "Hitung 3 × 4.",
+] };
+// siapkan dua susunan yang dapat diterima pada contoh di halaman catatan
+const URUTAN_LATIHAN = [[1, 3, 2], [1, 4, 2]];
+const PILIHAN_LATIHAN = ["7", "12", "16"];
 
-// Halaman catatan berisi petunjuk permainan dan latihan pecahan contoh tanpa poin.
-function Tutorial({ karakter, replayTour }) {
+// menampilkan langkah bermain dan menyertakan latihan contoh
+function Tutorial({ karakter }) {
   const [latihan, setLatihan] = useState(false);
   return (
     <section className="kartu panduan">
@@ -356,84 +364,76 @@ function Tutorial({ karakter, replayTour }) {
           <h3>1. Lewati lima tahap</h3><p>Kerjakan dua soal di setiap tahap. Soal dimulai dari yang paling mudah dan makin menantang.</p>
         </li>
         <li>
-          <div className="contoh-kartu" aria-hidden="true"><span>4 bagian</span><span>Ambil 1</span><span>__</span></div>
+          <div className="contoh-kartu" aria-hidden="true"><span>3 kotak</span><span>4 pensil per kotak</span><span>__</span></div>
           <h3>2. Susun cerita</h3><p>Baca misi. Pilih kartu yang cocok secara berurutan, lalu tekan Periksa susunan. Goblin menunggu di tahap terakhir.</p>
         </li>
         <li>
-          <div className="contoh-pecahan" aria-hidden="true"><span />¼</div>
-          <h3>3. Isi pecahan</h3><p>Satu dari empat bagian sama besar ditulis 1/4. Isi bagian kosong, lalu tekan Periksa jawaban.</p>
+          <div className="contoh-kartu" aria-hidden="true">{[1, 2, 3].map((i) => <span key={i}>●●●●</span>)}</div>
+          <h3>3. Pilih jawaban</h3><p>Tiga kelompok berisi empat pensil menghasilkan 12 pensil. Pilih satu dari tiga jawaban untuk bagian kosong, lalu tekan Periksa jawaban.</p>
         </li>
       </ol>
-      {latihan && <LatihanSemangka />}
-      <div className="baris">
-        {!latihan && <button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button>}
-        <button onClick={replayTour}>Ulangi tur</button>
-      </div>
+      {latihan && <LatihanKelompok />}
+      {!latihan && <div className="baris"><button className="utama" onClick={() => setLatihan(true)}>Coba latihan</button></div>}
     </section>
   );
 }
 
-// Mini latihan lokal untuk mencoba menyusun cerita dan mengisi jawaban 1/4.
-function LatihanSemangka() {
+// memberi kesempatan mencoba susunan kartu dan jawaban langsung di catatan
+function LatihanKelompok({ selesai }) {
   const [susunan, setSusunan] = useState([]);
   const [tahap, setTahap] = useState("susun");
   const [isian, setIsian] = useState("");
   const [pesan, setPesan] = useState("");
 
-  function ubahSusunan(baru) {
-    setSusunan(baru);
-    setPesan("");
-  }
+  const isiSlot = Array.from({ length: SOAL_LATIHAN.slot }, (_, i) => susunan[i] ?? null);
 
+  // nilai susunan latihan dari urutan contoh di komponen
   function periksaSusunan() {
-    if (URUTAN_LATIHAN.some((kartu, i) => susunan[i] !== kartu)) {
-      setPesan("Coba lagi. Mulai dari semangka yang dipotong sama besar.");
+    if (!URUTAN_LATIHAN.some((urutan) => urutan.every((kartu, i) => susunan[i] === kartu))) {
+      playCue("retry");
+      setPesan("Coba lagi. Mulai dari cerita tiga kotak pensil.");
       return;
     }
+    playCue("arranged");
     setTahap("isi");
-    setPesan("Susunan tepat! Berapa bagian yang diambil Dina?");
+    setPesan("Susunan tepat! Berapa jumlah pensilnya?");
   }
 
+  // cocokkan jawaban contoh dan tampilkan tanggapan tanpa mencatat progres permainan
   function periksaJawaban(e) {
     e.preventDefault();
-    if (isian.replace(/\s/g, "") !== "1/4") {
-      setPesan("Coba lagi. Tulis banyaknya bagian yang diambil di atas banyaknya bagian seluruhnya.");
+    if (!isian) {
+      setPesan("Pilih jawabanmu dulu.");
       return;
     }
+    if (isian !== "12") {
+      playCue("retry");
+      setPesan("Coba lagi. Hitung empat pensil untuk setiap kotak.");
+      return;
+    }
+    playCue("correct");
     setTahap("selesai");
-    setPesan("Benar! Dina mengambil 1 dari 4 bagian sama besar.");
+    setPesan("Benar! Jumlahnya 12 pensil.");
   }
 
   return (
-    <section className="latihan-semangka">
-      <h3>Latihan semangka</h3>
-      <p>Susun cerita untuk pecahan 1/4. Latihan ini bebas poin.</p>
-      {tahap === "susun" && <p>Pilih tiga kartu. Ketuk kartu dalam susunan untuk melepasnya.</p>}
-      <ol className="susunan-latihan">
-        {URUTAN_LATIHAN.map((_, i) => <li key={i}>
-          {susunan[i] === undefined ? "Pilih kartu…" : tahap === "susun" ?
-            <button onClick={() => ubahSusunan(susunan.filter((_, posisi) => posisi !== i))}>{KARTU_LATIHAN[susunan[i]]}</button> :
-            KARTU_LATIHAN[susunan[i]]}
-        </li>)}
-      </ol>
-      {tahap === "susun" && <>
-        <div className="deretan">
-          {KARTU_LATIHAN.map((kartu, i) => !susunan.includes(i) && (
-            <button key={i} disabled={susunan.length === 3} onClick={() => ubahSusunan([...susunan, i])}>{kartu}</button>
-          ))}
-        </div>
-        <button className="utama" disabled={susunan.length !== 3} onClick={periksaSusunan}>Periksa susunan</button>
-      </>}
-      {tahap === "isi" && <form className="baris" onSubmit={periksaJawaban}>
-        <label className="field">Isi bagian yang kosong (__)
-          <input autoFocus value={isian} maxLength={60} onChange={(e) => setIsian(e.target.value)} />
-        </label>
-        <button className="utama">Periksa jawaban</button>
-      </form>}
+    <section className="latihan-kelompok">
+      <h3>Latihan kotak pensil</h3>
+      <p>Ketuk atau seret tiga kartu ke kotak. Latihan ini bebas poin.</p>
+      <PuzzleCards q={SOAL_LATIHAN} isiSlot={isiSlot} setSusunan={setSusunan}
+        assembled={tahap !== "susun"} solved={tahap === "selesai"}
+        busy={isiSlot.includes(null)} onCheck={periksaSusunan} onMove={() => setPesan("")}>
+        {tahap === "isi" && <form className="answer-form" onSubmit={periksaJawaban}>
+          <AnswerChoices options={PILIHAN_LATIHAN} value={isian} onChange={setIsian} />
+          <button className="utama">Periksa jawaban</button>
+        </form>}
+      </PuzzleCards>
       <p role="status">{pesan}</p>
-      {tahap === "selesai" && <button onClick={() => {
-        ubahSusunan([]); setIsian(""); setTahap("susun");
-      }}>Ulangi latihan</button>}
+      {tahap === "selesai" && (selesai ?
+        <button type="button" className="utama" onClick={selesai}>Siap!</button> :
+        <button type="button" onClick={() => {
+          setSusunan([]); setPesan(""); setIsian(""); setTahap("susun");
+        }}>Ulangi latihan</button>)}
     </section>
   );
 }
@@ -451,13 +451,14 @@ const pixels = {
   survei: "M1 1h10v7H5l-3 3V8H1zM3 3v1h6V3zM3 5v1h4V5z",
   keluar: "M0 0h6v2H2v8h4v2H0zM4 5h4V3h1v1h1v1h1v2h-1v1H9v1H8V7H4z",
 };
-function Ikon({ nama }) {
+export function Ikon({ nama }) {
   return <svg className="ikon-menu" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
     <path fill="currentColor" fillRule="evenodd" d={pixels[nama]}/>
   </svg>;
 }
 
-function Biodata({ user, setUser }) {
+// menampilkan profil siswa dan menyimpan perubahan melalui api
+function Biodata({ user, setUser, rewards, pending, beli }) {
   const [f, setF] = useState(user);
   const [pesan, setPesan] = useState("");
   async function simpan(e) {
@@ -473,14 +474,24 @@ function Biodata({ user, setUser }) {
   return (
     <form className="kartu" onSubmit={simpan}>
       <div className="grid">
-        {input("nama", "Nama")}{input("username", "NIS", false)}{input("kelas", "Kelas", false)}
+        {input("nama", "Nama")}{input("kelas", "Kelas", false)}
         {input("hobi", "Hobi")}{input("cita", "Cita-cita")}{input("pelajaran", "Pelajaran favorit")}
       </div>
-      <b>Pilih karaktermu</b>
-      <div className="pilih">
-        {KARAKTER.map(([nama], i) => (
+      <div className="baris character-heading">
+        <b>Pilih karaktermu</b>
+        <span className="diamond-balance" role="status"><Diamonds amount={rewards.balance} /></span>
+      </div>
+      <div className="pilih diamond-characters">
+        {KARAKTER.map(([nama], i) => rewards.owned.includes(i) ? (
           <button key={nama} type="button" aria-pressed={f.karakter === i} onClick={() => setF({ ...f, karakter: i })}>
             <img src={gambarKarakter(i)} alt="" />{nama}
+          </button>
+        ) : (
+          <button key={nama} type="button" className="character-locked"
+            disabled={pending || rewards.balance < rewards.price} onClick={() => beli(i)}
+            aria-label={`Beli ${nama}, ${rewards.price} berlian, terkunci`}>
+            <img src={gambarKarakter(i)} alt="" />
+            {nama}<span>{rewards.balance >= rewards.price ? "Beli karakter" : "Terkunci"}</span><Diamonds amount={rewards.price} />
           </button>
         ))}
       </div>
@@ -490,6 +501,7 @@ function Biodata({ user, setUser }) {
   );
 }
 
+// menampilkan pengendali pindah halaman pada daftar yang dibagi server
 export function Pagination({ page, more, change }) {
   if (page === 1 && !more) return null;
   return <nav aria-label="Halaman hasil">
@@ -499,6 +511,7 @@ export function Pagination({ page, more, change }) {
   </nav>;
 }
 
+// menampilkan posisi teratas pada halaman pertama dan daftar peringkat siswa
 export function Podium({ ranking, firstPage = true }) {
   const baris = (r, ket) => (
     <div key={r.id ?? r.peringkat} className={r.saya ? "peringkat saya" : "peringkat"}>

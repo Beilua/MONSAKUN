@@ -1,4 +1,4 @@
-/* TAMPILAN SURVEI: kartu, pilihan jawaban, dan layout yang menyesuaikan ukuran layar. */
+/* menata formulir survei siswa dan visualisasi hasilnya di ruang guru */
 .survey-card.kartu {
   max-width: 42rem;
   margin: 1rem auto;
@@ -37,8 +37,87 @@
   border-radius: .45rem;
   cursor: pointer;
 }
+/* bedakan pilihan yang aktif dan yang sedang menerima fokus papan ketik */
 .survey-options label:has(input:checked) { border-color: #75428f; background: #eeddf4; }
 .survey-options label:focus-within { outline: 2px solid #5b3271; outline-offset: 2px; }
 .survey-options input { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: #6b3b82; }
 .survey-card button.utama { color: #fff; background: #68387d; }
 .survey-card button:disabled { opacity: .65; }
+
+/* menyusun daftar survei yang dapat dibuka dari dasbor siswa */
+.survey-list ul {
+  list-style: none;
+  margin: .75rem 0 0;
+  padding: 0;
+}
+.survey-list li {
+  display: grid;
+  gap: .15rem;
+  padding: .65rem 0;
+  border-top: 1px solid #dcc5db;
+}
+.survey-list li > button { text-align: left; }
+/* tempatkan formulir di bawah daftar pertanyaan yang dapat dipilih siswa */
+.survey-list .survey-form {
+  width: 100%;
+  margin: .35rem 0 .25rem;
+  box-shadow: none;
+}
+/* menata ringkasan setiap pertanyaan di ruang guru */
+.teacher-survey-results {
+  display: grid;
+  gap: 1rem;
+}
+
+.teacher-survey-result.kartu { margin: 0; }
+.teacher-survey-result h3 { margin: 0 0 .35rem; }
+.teacher-survey-question { margin: 0 0 .25rem; font-weight: 800; }
+.teacher-survey-total { margin: 0; }
+
+/* menyandingkan diagram distribusi jawaban dengan keterangan opsi */
+.teacher-survey-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  margin-block-start: 1rem;
+}
+
+/* atur ukuran diagram agar tetap berbentuk lingkaran saat ruang menyempit */
+.teacher-survey-pie {
+  flex: none;
+  inline-size: min(10rem, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* susun label pilihan warna dan angka untuk membantu pembacaan diagram */
+.teacher-survey-legend {
+  display: grid;
+  flex: 1 1 20rem;
+  gap: .4rem;
+  min-inline-size: 0;
+  max-inline-size: 32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-survey-legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .55rem;
+}
+
+.teacher-survey-swatch {
+  inline-size: .8rem;
+  block-size: .8rem;
+  border-radius: .2rem;
+}
+
+.teacher-survey-share {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

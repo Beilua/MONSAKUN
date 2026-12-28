@@ -1,8 +1,10 @@
+// menampilkan level sebagai ruangan kastel dan menggerakkan teman pilihan siswa menuju ruangan yang dipilih
 import { useEffect, useRef, useState } from "react";
 import { Sprite } from "./Companion.jsx";
 import { RUANG, castleArt, castleHeight, castleFloors as floors, castleRoomBounds } from "./tema.js";
 
 const percent = y => y / castleHeight * 100 + "%";
+// menghasilkan titik lintasan di lantai dan tangga dari ruangan asal ke ruangan tujuan
 function route(from, to) {
   const steps = [];
   for (let i = Math.min(from, to); i < Math.max(from, to); i++) {
@@ -14,7 +16,6 @@ function route(from, to) {
   return [[50, floors[from]], ...steps, [50, floors[to]]];
 }
 
-// PETA LEVEL: gambar kastel menjadi latar, tombol tiap lantai menunjukkan status/progres.
 export default function Castle({ levels, pet, start, touring }) {
   const current = Math.max(0, levels.findLastIndex(l => l.terbuka));
   const [locked, setLocked] = useState(null);
@@ -30,7 +31,7 @@ export default function Castle({ levels, pet, start, touring }) {
     return () => clearTimeout(id);
   }, [locked]);
 
-  // Level terkunci memberi pesan; level terbuka memulai animasi lalu permainan.
+  // memberi tanda pada ruangan terkunci atau menjalankan animasi sebelum membuka level
   function visit(room, i) {
     if (walking) return;
     if (!room.terbuka) return setLocked(i);

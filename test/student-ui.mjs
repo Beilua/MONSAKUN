@@ -1,4 +1,4 @@
-// npm run build first. Supply Playwright and its Chromium via the environment or a local installation.
+// jalankan kompilasi terlebih dahulu dan sediakan playwright serta chromium melalui lingkungan atau pemasangan lokal
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { buatSoal } from "../server/soal.js";
 import { startServer } from "../server/startup.js";
+// memuat playwright dan membuka server dengan berkas data yang terisolasi
 const {chromium} = await import(process.env.PLAYWRIGHT_PATH || "playwright");
 const dir = await mkdtemp(join(tmpdir(),"student-browser-"));
 const server = await startServer({DATA_FILE:join(dir,"db.json"), NODE_ENV:"test", PORT:"0",LOCAL_DEMO:"1",
@@ -26,7 +27,8 @@ try {
       assert.ok(res.ok(),path+" "+res.status());
       return res.json();
     };
-    await post("auth/register",{nama:({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width],password:"rahasia1"});
+    const studentName = ({320:"Ana",390:"Dina",768:"Budi",1280:"Sari",1440:"Dani"})[width];
+    const password = "rahasia1";
     const bank = buatSoal().slice(0,10);
     const el = selector=>page.locator(selector);
     const click = name=>page.getByRole("button",{name,exact:true}).click();
@@ -38,7 +40,16 @@ try {
     }
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
+    // membuka aplikasi pada peramban untuk menguji alur siswa
     await page.goto(url);
+    const registrationTab = page.getByRole("button", { name: "Registrasi", exact: true });
+    const registrationToggle = page.getByRole("button", { name: "Buat akun baru", exact: true });
+    await registrationTab.or(registrationToggle).filter({ visible: true }).click();
+    const registration = page.getByRole("form", { name: "Registrasi" });
+    await registration.getByLabel("Nama (dipakai untuk login)").fill(studentName);
+    await registration.getByLabel("Kata sandi baru (min. 6)").fill(password);
+    await registration.getByLabel("Ulangi kata sandi").fill(password);
+    await registration.getByRole("button", { name: "Daftar", exact: true }).click();
     async function checkSpotlight(selector) {
       await page.waitForFunction(selector => {
         const target = document.querySelector(selector)?.getBoundingClientRect();
@@ -59,8 +70,37 @@ try {
       await checkSpotlight(".castle .floor[aria-current=step]");
       await check("tour-map");
       await click("Lanjut");
-      await checkSpotlight(".home-quest .pixel-button");
-      await click("Siap!");
+      const practice = el(".student-tour .latihan-kelompok");
+      await practice.getByRole("heading", { name: "Latihan kotak pensil" }).waitFor();
+      await check("tour-practice");
+      if ([390, 1280].includes(width)) {
+        const firstCard = practice.getByRole("button", { name: "Ada 3 kotak. Tiap kotak berisi 4 pensil.", exact: true });
+        if (touch) await firstCard.tap();
+        else {
+          const source = await firstCard.boundingBox();
+          const target = await practice.locator("[data-slot='0']").boundingBox();
+          await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+          await page.mouse.up();
+        }
+        await practice.locator("[data-slot='0']").getByText("Ada 3 kotak. Tiap kotak berisi 4 pensil.").waitFor();
+        await click("Hitung 3 × 4.");
+        await click("Jumlah semua pensil adalah __.");
+        await click("Periksa susunan");
+        const options = practice.getByRole("radio");
+        assert.equal(await options.count(), 3);
+        await practice.getByRole("radio", { name: "7", exact: true }).check();
+        await click("Periksa jawaban");
+        await practice.getByRole("status").getByText("Coba lagi. Hitung empat pensil untuk setiap kotak.").waitFor();
+        await practice.getByRole("radio", { name: "12", exact: true }).check();
+        await click("Periksa jawaban");
+        await practice.getByRole("status").getByText("Benar! Jumlahnya 12 pensil.").waitFor();
+        await click("Siap!");
+      } else {
+        await click("Lewati");
+      }
+      assert.equal(starts, 0);
       assert.equal(await el(".home-quest .pixel-button").evaluate(btn => btn === document.activeElement),true);
     }
     await el(".student-tour").waitFor({state:"hidden"});
@@ -70,7 +110,7 @@ try {
     await click("Lainnya");
     await check("menu");
     await click("Survei");
-    const earlySurvey = el(".survey-card");
+    const earlySurvey = el(".survey-form");
     await earlySurvey.getByText("Apa yang paling bikin kamu sulit lanjut?").waitFor();
     assert.equal(await earlySurvey.locator("legend").count(),1);
     await earlySurvey.locator("label").first().click();
@@ -78,14 +118,25 @@ try {
       await earlySurvey.screenshot({path:join(process.env.SHOTS,"390-survei-opsional.png")});
     }
     await click("Kirim jawaban");
-    await earlySurvey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+    await earlySurvey.waitFor({state:"hidden"});
+    await click("5 soal selesai");
+    await earlySurvey.getByText("Seberapa seru bermain Monsakun sejauh ini?").waitFor();
+    await earlySurvey.locator("label").last().click();
+    if (process.env.SHOTS && width === 390) {
+      await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-jawab-lebih-awal.png")});
+    }
+    await click("Kirim jawaban");
+    await el(".survey-list").getByText("5 soal selesai",{exact:true}).waitFor({state:"hidden"});
+    if (process.env.SHOTS && width === 390) {
+      await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-tersisa.png")});
+    }
     for (const q of bank.slice(0,9)) {
       const path = "questions/"+q.id;
       await post(path+"/start");
       await post(path+"/answer",{susunan:q.solutions[0]});
       const result = await post(path+"/answer",{isian:q.terima[0]});
       assert.ok(result.selesai);
-      if (result.survey) await post("surveys/"+result.survey.id,{answer:3});
+      assert.equal(result.survey,null);
     }
     await click("Peta");
     await el(".castle > img").evaluate(img => img.decode());
@@ -130,13 +181,15 @@ try {
     await click("Periksa susunan");
     await el(".success-pop").waitFor({state:"attached"});
     assert.equal(await el(".success-pop").isVisible(),!touch);
-    await el(".game input").fill("99");
+    await page.getByRole("radio", { name: q.pilihan.find((choice) => choice !== q.jawaban), exact: true }).check();
+    await check("choices");
     await click("Periksa jawaban");
     await el(".retry").waitFor();
     assert.equal(await el(".success-pop").count(),0);
     await click("Coba lagi");
-    await el(".game input").fill(q.terima[0]);
+    await page.getByRole("radio", { name: q.jawaban, exact: true }).check();
     await click("Periksa jawaban");
+    await page.getByText(q.umpan_balik, { exact: true }).waitFor();
     await el(".celebration strong").waitFor();
     await el(".success-pop.solved").waitFor({state:"attached"});
     if (!touch) {
@@ -144,7 +197,7 @@ try {
       await check("success");
     }
     await check("result");
-    const survey = el(".survey-card");
+    const survey = el(".survey-form");
     await survey.waitFor();
     assert.equal(await survey.locator("legend").count(), 1);
     assert.equal(await page.getByRole("button",{name:"Lanjut ke Level 2"}).count(),0);
@@ -164,13 +217,16 @@ try {
       await page.getByText("Pita Merah tersimpan di Koleksi.").waitFor();
     }
     if (width === 768) {
+      // memastikan perubahan yang tersimpan tetap tampil setelah halaman dimuat ulang
       await page.reload();
       await click("Lainnya");
       await click("Survei");
-      await survey.getByText("10 soal selesai! Jawab satu pertanyaan untuk lanjut.").waitFor();
+      await survey.getByText("Survei untuk 10 soal").waitFor();
       await survey.locator("label").nth(3).click();
       await click("Kirim jawaban");
-      await survey.getByText("Terima kasih sudah berbagi pengalamanmu!").waitFor();
+      await survey.waitFor({state:"hidden"});
+      assert.equal(await el(".survey-list").getByText("10 soal selesai",{exact:true}).count(),0);
+      await el(".survey-list").getByText("15 soal selesai",{exact:true}).waitFor();
       await click("Peta");
     } else {
       await click("Kembali ke peta");
@@ -192,14 +248,72 @@ try {
         await check("wardrobe-equipped");
       }
       if (label === "Catatan" && width === 390) {
-        await click("Ulangi tur");
-        await el(".student-tour").waitFor();
-        await click("Lewati");
+        assert.equal(await page.getByRole("button", {name:"Ulangi tur"}).count(),0);
+        await click("Coba latihan");
+        await check("tutorial");
+        for (const calculation of ["Hitung 4 + 4 + 4.", "Hitung 3 × 4."]) {
+          await click("Ada 3 kotak. Tiap kotak berisi 4 pensil.");
+          await click(calculation);
+          await click("Jumlah semua pensil adalah __.");
+          await click("Periksa susunan");
+          const practice = el(".latihan-kelompok");
+          const choices = practice.getByRole("radio");
+          assert.equal(await choices.count(), 3);
+          assert.ok(await choices.evaluateAll((options) => options.every((option) => !option.checked)));
+          if (calculation === "Hitung 4 + 4 + 4.") {
+            await click("Periksa jawaban");
+            await practice.getByRole("status").getByText("Pilih jawabanmu dulu.").waitFor();
+            await practice.getByRole("radio", { name: "7", exact: true }).check();
+            await click("Periksa jawaban");
+            await practice.getByRole("status").getByText("Coba lagi. Hitung empat pensil untuk setiap kotak.").waitFor();
+          }
+          await practice.getByRole("radio", { name: "12", exact: true }).check();
+          if (process.env.SHOTS && calculation === "Hitung 3 × 4.") {
+            await practice.screenshot({ path: join(process.env.SHOTS, "tutorial-answer-choices.png") });
+          }
+          await click("Periksa jawaban");
+          await el(".latihan-kelompok [role=status]").getByText("Benar! Jumlahnya 12 pensil.").waitFor();
+          await click("Ulangi latihan");
+        }
       }
     }
+    // memastikan perubahan yang tersimpan tetap tampil setelah halaman dimuat ulang
     await page.reload();
     await el(".home-quest .worn-accessory").waitFor();
     assert.equal(await el(".student-tour").count(),0);
+    if (width === 1280) {
+      const returning = await browser.newPage({ viewport: { width, height: 844 } });
+      try {
+        await returning.goto(url);
+        const login = returning.getByRole("form", { name: "Login", exact: true });
+        await login.getByLabel("Nama").fill(studentName);
+        await login.getByLabel("Kata sandi", { exact: true }).fill(password);
+        await login.getByRole("button", { name: "Masuk", exact: true }).click();
+        await returning.locator(".home-quest").waitFor();
+        assert.equal(await returning.locator(".student-tour").count(),0);
+        if (process.env.SHOTS) await returning.screenshot({path:join(process.env.SHOTS,"returning-student.png")});
+      } finally {
+        await returning.close();
+      }
+    }
+    if (width === 390) {
+      const allQuestions = buatSoal();
+      for (const q of allQuestions.slice(10, 40)) {
+        const path = "questions/" + q.id;
+        await post(path + "/start");
+        await post(path + "/answer", { susunan: q.solutions[1] });
+        const result = await post(path + "/answer", { isian: q.terima[0] });
+        if (result.survey) await post("surveys/" + result.survey.id, { answer: 0 });
+      }
+      await click("Peta");
+      await el(".floor").nth(4).click();
+      await click("Mulai soal");
+      const q = allQuestions[40];
+      await page.getByRole("button", { name: q.cards[0], exact: true }).waitFor();
+      assert.equal(await el(".game button.soal").count(), 5);
+      assert.equal(await el(".game .slot").count(), 3);
+      await check("level5");
+    }
     console.log(width,"passed");
     await page.close();
   }

@@ -1,3 +1,4 @@
+// menjalankan server node dan menutupnya saat menerima sinyal penghentian
 import { loadEnv } from "./load-env.js";
 import { pathToFileURL } from "node:url";
 import { startServer } from "./startup.js";

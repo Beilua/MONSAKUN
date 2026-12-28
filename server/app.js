@@ -1,8 +1,10 @@
+// menerima permintaan http dan meneruskannya ke rute api atau mengirim berkas antarmuka
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, normalize, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { rewardRoutes } from "./rewards.js";
 import { accountRoutes } from "./accounts.js";
 import { adminRoutes } from "./admin.js";
 import { gameRoutes } from "./game.js";
@@ -15,6 +17,7 @@ const MIME = {
   ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav", ".mp3": "audio/mpeg",
 };
 
+// membatasi ukuran dan membaca isi permintaan sebagai objek json
 async function bacaBody(req) {
   const contentType = req.headers["content-type"]?.split(";")[0].trim().toLowerCase();
   wajib(contentType === "application/json", "Gunakan JSON.", 415);
@@ -22,6 +25,7 @@ async function bacaBody(req) {
   wajib(!(Number(req.headers["content-length"]) > limit), "Data terlalu besar.", 413);
   const chunks = [];
   let size = 0;
+  // batasi ukuran dari jumlah bita yang benar benar diterima saat isi permintaan dibaca bertahap
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
     wajib(size <= limit, "Data terlalu besar.", 413);
@@ -34,6 +38,7 @@ async function bacaBody(req) {
   return body;
 }
 
+// menyajikan berkas hasil kompilasi dan aset statis dengan tipe konten yang sesuai
 async function kirimFile(req, res, url, dist) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
@@ -43,8 +48,10 @@ async function kirimFile(req, res, url, dist) {
     res.setHeader("Allow", "GET, HEAD");
     throw new Err(405, "Metode tidak diizinkan.");
   }
+  // rapikan alamat berkas dan pastikan target masih berada di direktori hasil kompilasi
   let file = normalize(join(dist, pathname));
   wajib(file === dist || file.startsWith(dist + sep), "Tidak ditemukan.", 404);
+  // gunakan dokumen utama ketika alamat tidak menunjuk berkas dengan ekstensi
   if (!extname(file)) {
     file = join(dist, "index.html");
   }
@@ -58,6 +65,7 @@ async function kirimFile(req, res, url, dist) {
   res.end(req.method === "HEAD" ? undefined : data);
 }
 
+// mengubah galat menjadi respons api dengan status dan pesan yang sesuai
 async function kirimError(res, error) {
   if (res.destroyed) {
     return;
@@ -80,6 +88,7 @@ async function kirimError(res, error) {
     await delay(e.responseDelay);
   }
   if (!res.destroyed) {
+    // beri tahu klien kapan permintaan dapat dicoba lagi jika penundaan ditetapkan
     if (e.retryAfter) {
       res.setHeader("Retry-After", e.retryAfter);
     }
@@ -88,25 +97,30 @@ async function kirimError(res, error) {
   }
 }
 
+// membangun server http dan menyatukan rute autentikasi akun permainan serta ruang guru
 export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
   const root = resolve(dist);
   const routes = [];
+  // ubah parameter identitas menjadi bagian yang dapat ditangkap dari alamat api
   const route = (method, path, role, fn) => {
     routes.push({ method, re: new RegExp(`^${path.replace(/:id/g, "([\\w-]+)")}$`), role, fn });
   };
 
   auth.routes(route);
   accountRoutes(route, store);
+  rewardRoutes(route, store);
   gameRoutes(route, store);
   adminRoutes(route, store);
 
   let mutasiAktif = 0;
   let autentikasiAktif = 0;
 
+  // menjalankan perubahan data dengan konteks permintaan untuk pemeriksaan pada penyimpanan
   async function jalankanMutasi(res, auth, fn) {
     if (res.destroyed) {
       return;
     }
+    // batasi jumlah perubahan data bersamaan dan beri batas tersendiri untuk autentikasi
     if (mutasiAktif >= 64 || (auth && autentikasiAktif >= 16)) {
       throw new Err(503, "Server sedang sibuk. Coba lagi.", 1);
     }
@@ -117,6 +131,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
     try {
       return await mutationContext.run(res, fn);
     }
+    // bebaskan penghitung permintaan meski tindakan gagal
     finally {
       mutasiAktif--;
       if (auth) {
@@ -129,6 +144,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     try {
       const url = new URL(req.url, "http://x");
+      // bedakan proses yang masih hidup dari layanan yang siap membaca penyimpanan
       if (req.method === "GET" && (url.pathname === "/healthz" || url.pathname === "/readyz")) {
         const ok = url.pathname === "/healthz" || isReady();
         res.writeHead(ok ? 200 : 503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -139,6 +155,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
         if (!isReady()) {
           throw new Err(503, "Penyimpanan sedang disiapkan. Coba lagi.", 5);
         }
+        // cari alamat terlebih dahulu agar metode yang tidak didukung bisa dibedakan dari rute yang tidak ditemukan
         const matches = routes.filter((r) => r.re.test(url.pathname));
         wajib(matches.length, "Alamat API tidak ditemukan.", 404);
         const r = matches.find((match) => match.method === req.method);
@@ -150,6 +167,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
         if (mutasi && req.headers["sec-fetch-site"]) {
           wajib(["same-origin", "none"].includes(req.headers["sec-fetch-site"]), "Asal permintaan tidak diizinkan.", 403);
         }
+        // periksa sesi dan peran sebelum memanggil fungsi rute
         const jalankan = async (body) => {
           const user = r.role ? await auth.penggunaSesi(req) : null;
           if (r.role) {
@@ -158,6 +176,7 @@ export function createApp({ store, auth, isReady = () => true, dist = DIST }) {
           }
           return r.fn({ req, res, url, user, body, params: r.re.exec(url.pathname).slice(1) });
         };
+        // baca isi permintaan hanya untuk metode yang menerima data json pada api ini
         const adaBody = req.method === "POST" || req.method === "PUT";
         const body = adaBody ? await bacaBody(req) : {};
         const authMutation = url.pathname === "/api/auth/login" || url.pathname === "/api/auth/register";

@@ -1,3 +1,4 @@
+// menyimpan daftar teman dan aturan bintang yang dipakai bersama oleh antarmuka dan server
 export const PETS = [
   { id: "cat", label: "Kucing" },
   { id: "chicken", label: "Ayam" },

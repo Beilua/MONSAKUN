@@ -1,3 +1,4 @@
+// menyalin aset antarmuka dan membundel kode react beserta gaya ke direktori hasil kompilasi
 import { build } from "esbuild";
 import { cp, rm } from "node:fs/promises";
 await rm("dist", { recursive: true, force: true });

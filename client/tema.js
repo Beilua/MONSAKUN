@@ -1,18 +1,20 @@
-// Nama ruang, karakter, dan posisi level dipakai bersama oleh komponen visual.
+// mendefinisikan tema tiap ruangan serta posisi ruangan dan karakter pada aset gambar
 export const RUANG = [
-  ["Aula Bulan Purnama", "Lambang dan pecahan senilai"], ["Ruang Lilin", "Menyederhanakan dan membandingkan"],
-  ["Menara Senja", "Membandingkan pecahan lanjutan"], ["Akar Kuno", "Mengurutkan, menjumlah, mengurang"],
-  ["Hutan Kabut", "Soal cerita dan penalaran"],
+  ["Aula Bulan Purnama", "Hitung, pola, dan pecahan dasar"],
+  ["Ruang Lilin", "Nilai tempat, pembagian, dan piktogram"],
+  ["Menara Senja", "Luas, kelipatan, desimal, dan diagram"],
+  ["Akar Kuno", "Faktor, volume, dan bangun datar"],
+  ["Hutan Kabut", "Soal dua langkah, persen, dan data"],
 ];
 export const KARAKTER = [["Ksatria", "ksatria"], ["Pembawa Obor", "obor"], ["Pemanah", "pemanah"], ["Petualang", "petualang"],
   ["Penyihir", "penyihir"], ["Penyihir Biru", "sage"], ["Kurcaci", "kurcaci"], ["Tetua", "tetua"]];
 export const castleArt = "/img/castle.png";
 export const castleHeight = 1536;
-// Floorboards and stair landings in the 1024 × 1536 map.
+// menyimpan posisi lantai dan pijakan tangga pada gambar kastel
 export const castleFloors = [1506, 1176, 889, 596, 302];
 
+// menghitung potongan vertikal gambar kastel yang dipakai sebagai latar satu ruangan
 export function castleRoomBounds(level) {
-  // Ubah nomor level menjadi posisi dan tinggi lantainya pada gambar kastil.
   const index = level - 1;
   const top = castleFloors[index + 1] ?? 0;
   const bottom = index === 0 ? castleHeight : castleFloors[index];

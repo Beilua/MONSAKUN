@@ -1,3 +1,4 @@
+// memuat sesi awal dan memilih halaman masuk atau dasbor berdasarkan peran pengguna
 import { playCue } from "./sounds.js";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -11,14 +12,13 @@ import "./style.css";
 import "./dashboard.css";
 import "./journey.css";
 
-// PUSAT APLIKASI: cek sesi, lalu tampilkan Login, dashboard Siswa, atau dashboard Guru.
 function App() {
-  // undefined = sesi sedang diperiksa, null = belum login, objek = pengguna aktif.
   const [user, setUser] = useState(undefined);
-  // Saat aplikasi dibuka, cek apakah pengguna masih memiliki sesi aktif.
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  // memulihkan pengguna dari sesi yang sudah ada saat halaman pertama kali dibuka
   useEffect(() => { api("/me").then((d) => setUser(d.user)).catch(() => setUser(null)); }, []);
-  // Efek suara global untuk klik dan navigasi; listener dibersihkan saat App dilepas.
   useEffect(() => {
+    // memutar bunyi klik untuk tombol yang memenuhi syarat di seluruh aplikasi
     const saatKlik = (event) => {
       if (!(event.target instanceof Element)) return;
       const kontrol = event.target.closest("button:not(:disabled), a, [role='button'], input[type='checkbox']:not(:disabled), summary");
@@ -30,15 +30,16 @@ function App() {
     document.addEventListener("click", saatKlik);
     return () => document.removeEventListener("click", saatKlik);
   }, []);
-  // Minta server mengakhiri sesi, lalu kembalikan tampilan ke halaman login.
   const keluar = async () => { await api("/auth/logout", "POST", {}).catch(() => {}); setUser(null); };
   if (user === undefined) return <p className="memuat">Memuat...</p>;
-  if (!user) return <Login onSuccess={setUser} />;
-  // Guru dan siswa memakai dashboard serta alur interaksi yang berbeda.
+  if (!user) return <Login onSuccess={(account, registered = false) => {
+    setShowOnboarding(registered);
+    setUser(account);
+  }} />;
   return user.role === "guru"
     ? <Guru user={user} keluar={keluar} />
     : <StudentPlayProvider key={user.id} studentId={user.id}>
-        <Siswa user={user} setUser={setUser} keluar={keluar} />
+        <Siswa user={user} setUser={setUser} keluar={keluar} showOnboarding={showOnboarding} />
       </StudentPlayProvider>;
 }
 
