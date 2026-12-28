@@ -16,7 +16,7 @@ export default function Login({ onSuccess }) {
 
   return (
     <div className="login-page">
-      <header className="login-bar"><h1>PERPUSTAKAAN MONSAKUN</h1></header>
+      <header className="login-bar"><h1>MonHeroes</h1></header>
       <main className="login-main">
         <div className="tabs pindah">
           <button type="button" aria-pressed={!daftar} onClick={() => setMode("login")}>Login</button>
@@ -33,7 +33,7 @@ export default function Login({ onSuccess }) {
           </aside>
         </div>
       </main>
-      <footer className="login-footer">© 2026 Perpustakaan Monsakun</footer>
+      <footer className="login-footer">© 2026 MonHeroes</footer>
     </div>
   );
 }
@@ -81,7 +81,7 @@ function FormLogin({ aktif, onSuccess }) {
       <Isian label="Kata sandi" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
       <div className="baris">
         <label><input type="checkbox" checked={ingat} onChange={(e) => setIngat(e.target.checked)} /> Ingat saya</label>
-        <button type="button" className="link" onClick={() => setError(role === "guru" ? "Hubungi pengelola MONSAKUN untuk mengatur ulang kata sandi guru." : "Minta guru untuk mengatur ulang kata sandimu.")}>Lupa kata sandi?</button>
+        <button type="button" className="link" onClick={() => setError(role === "guru" ? "Hubungi pengelola MonHeroes untuk mengatur ulang kata sandi guru." : "Minta guru untuk mengatur ulang kata sandimu.")}>Lupa kata sandi?</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="masuk" disabled={loading}>{loading ? "Memeriksa..." : "Masuk"}</button>

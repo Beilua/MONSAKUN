@@ -120,7 +120,7 @@ try {
     await click("Kirim jawaban");
     await earlySurvey.waitFor({state:"hidden"});
     await click("5 soal selesai");
-    await earlySurvey.getByText("Seberapa seru bermain Monsakun sejauh ini?").waitFor();
+    await earlySurvey.getByText("Seberapa seru bermain MonHeroes sejauh ini?").waitFor();
     await earlySurvey.locator("label").last().click();
     if (process.env.SHOTS && width === 390) {
       await el(".survey-list").screenshot({path:join(process.env.SHOTS,"390-survei-jawab-lebih-awal.png")});

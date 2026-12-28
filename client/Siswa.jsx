@@ -48,7 +48,7 @@ function Sidebar({ page, buka, logout }) {
     <nav className="sisi" aria-label="Menu utama" onKeyDown={e => {
       if (e.key === "Escape" && more) { setMore(false); toggle.current.focus(); }
     }}>
-      <div className="papan"><small>Selamat datang di</small><b>Perpustakaan</b><small>Monsakun</small></div>
+      <div className="papan"><small>Selamat datang di</small><b>MonHeroes</b></div>
       {primary.map(link)}
       <button className="navigasi-siswa" ref={toggle} aria-expanded={more} aria-controls="submenu"
         data-active={!primary.includes(page)} onClick={() => setMore(!more)}>

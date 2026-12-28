@@ -81,7 +81,7 @@ export async function startServer(env = process.env) {
     throw error;
   }
 
-  console.log(`Monsakun berjalan di http://${host}:${server.address().port} | data: ${store.nama}`);
+  console.log(`MonHeroes berjalan di http://${host}:${server.address().port} | data: ${store.nama}`);
   if (cloud) {
     initializeCloud().catch((error) => console.error(error.message));
   }

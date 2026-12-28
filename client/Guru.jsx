@@ -136,7 +136,7 @@ export default function Guru({ user, keluar }) {
       .map((r) => r.map(aman).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
-    a.download = "nilai-monsakun.csv";
+    a.download = "nilai-monheroes.csv";
     a.click();
   }
 
@@ -145,7 +145,7 @@ export default function Guru({ user, keluar }) {
   return (
     <div className="dasbor beranda-piksel ruang-guru">
       <nav className="sisi" aria-label="Menu guru">
-        <div className="papan"><small>Ruang</small><b>Guru</b><small>Monsakun</small></div>
+        <div className="papan"><small>Ruang</small><b>Guru</b><small>MonHeroes</small></div>
         {MENU_GURU.map(([id, label, icon]) => (
           <button key={id} className="navigasi-guru" aria-current={tab === id ? "page" : undefined}
             onClick={() => bukaTab(id)}><Ikon nama={icon}/>{label}</button>

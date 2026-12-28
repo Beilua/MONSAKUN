@@ -7,13 +7,13 @@ const help = ["Tidak membantu", "Sedikit membantu", "Cukup membantu", "Sangat me
 const improvements = ["Petunjuk cara bermain", "Cara menyusun kartu", "Petunjuk saat salah", "Tingkat kesulitan soal", "Tampilan permainan", "Sudah pas buatku"];
 const questions = {
   early: ["Apa yang paling bikin kamu sulit lanjut?", ["Aku belum sempat bermain", "Aku bingung cara mulai", "Aku kesulitan menyusun kartu", "Hitungannya terasa sulit", "Ada masalah dengan tampilan atau tombol", "Aku masih ingin mencoba"]],
-  5: ["Seberapa seru bermain Monsakun sejauh ini?", enjoyment],
+  5: ["Seberapa seru bermain MonHeroes sejauh ini?", enjoyment],
   10: ["Seberapa mudah kamu tahu apa yang perlu dilakukan di setiap soal?", ease],
   15: ["Seberapa mudah kamu menaruh kartu sesuai urutan yang kamu inginkan?", ease],
   20: ["Seberapa membantu pesan yang muncul saat jawabanmu belum tepat?", help],
   25: ["Seberapa membantu petunjuk temanmu saat kamu bingung?", help],
   30: ["Seberapa mudah kamu menemukan pecahan untuk mengisi bagian kosong?", ease],
-  35: ["Saat soalnya makin menantang, seberapa seru bermain Monsakun?", enjoyment],
+  35: ["Saat soalnya makin menantang, seberapa seru bermain MonHeroes?", enjoyment],
   40: ["Bagaimana tingkat kesulitan soal di ruangan yang baru kamu lewati?", ["Terlalu mudah", "Agak mudah", "Pas", "Agak sulit", "Terlalu sulit"]],
   45: ["Saat memilih kartu, seberapa mudah mengenali kartu pengecoh?", ease],
   final: ["Kalau satu hal bisa diperbaiki, apa yang kamu pilih?", improvements],
