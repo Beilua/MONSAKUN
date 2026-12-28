@@ -1,3 +1,4 @@
+/* Tampilan khusus dashboard siswa dengan tema perpustakaan berpiksel. */
 .dasbor.beranda-piksel { background: #f7f2e4; color: #392817; display: grid; grid-template-columns: 208px minmax(0,1fr); align-content: stretch; }
 .beranda-piksel .sisi { background: #291b13; border-right: 4px solid #1d140f; padding: 22px 14px; gap: 5px; }
 .beranda-piksel .papan { color: #fff1c9; background: transparent; border: 0; border-bottom: 2px solid #795738; border-radius: 0; padding-bottom: 20px; }

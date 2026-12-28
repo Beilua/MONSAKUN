@@ -1,3 +1,4 @@
+/* TAMPILAN PETUALANGAN: font lokal, peta, permainan, kartu, animasi, dan layout responsif. */
 @font-face { font-family:Journey; src:url("@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2"); font-weight:200 1000; font-display:swap }
 @font-face { font-family:Library; src:url("@fontsource-variable/pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2"); font-weight:400 700; font-display:swap }
 :is(.beranda-piksel,.game),:is(.beranda-piksel,.game) :is(button,input,select) { font-family:Journey,sans-serif; font-size:16px }

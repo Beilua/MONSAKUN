@@ -5,7 +5,9 @@ import { Pagination, Podium } from "./Siswa.jsx";
 const SISWA_KOSONG = { username: "", nama: "", password: "" };
 const SOAL_KOSONG = { level: 1, nomor: 11, topik: "", model: "", jawaban: "", terima: "", cards: "", solutions: "1,2,3" };
 
+// Dashboard guru untuk data siswa, bank soal, peringkat, dan rekap survei.
 export default function Guru({ user, keluar }) {
+  // Tab aktif dan data yang ditampilkan; pagination membatasi hasil per halaman.
   const [tab, setTab] = useState("siswa");
   const [students, setStudents] = useState([]);
   const [questions, setQuestions] = useState([]);
@@ -24,6 +26,7 @@ export default function Guru({ user, keluar }) {
   const questionRequest = useRef(0);
 
   const gagal = (e) => (e.status === 401 ? keluar() : setPesan(e.message));
+  // Ambil daftar siswa sesuai pencarian dan halaman yang sedang dibuka.
   const muatSiswa = useCallback(async () => {
     const request = ++studentRequest.current;
     try {
@@ -34,6 +37,7 @@ export default function Guru({ user, keluar }) {
       setStudentMore(result.more);
     } catch (error) { if (request === studentRequest.current) gagal(error); }
   }, [cari, studentPage]);
+  // Ambil soal berdasarkan level dan halaman; data lama diabaikan jika pilihan berubah.
   const muatSoal = useCallback(async () => {
     const request = ++questionRequest.current;
     try {
@@ -62,6 +66,7 @@ export default function Guru({ user, keluar }) {
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const input = (k, label, extra = {}) => <label className="field">{label}<input value={form[k] ?? ""} onChange={ubah(k)} {...extra} /></label>;
 
+  // Ubah teks soal menjadi array, lalu POST data baru atau PUT data yang diedit.
   async function simpan(e) {
     e.preventDefault();
     const jenis = tab === "siswa" ? "students" : "questions";
@@ -81,12 +86,14 @@ export default function Guru({ user, keluar }) {
       tab === "siswa" ? muatSiswa() : muatSoal();
     } catch (err) { gagal(err); }
   }
+  // Hapus siswa atau arsipkan soal setelah pengguna menyetujui dialog.
   async function hapus(jenis, id, nama) {
     const confirm = jenis === "students" ? `Hapus ${nama}? Data nilainya ikut terhapus.` : `Arsipkan ${nama}?`;
     if (!window.confirm(confirm)) return;
     try { await api(`/admin/${jenis}/${id}`, "DELETE"); jenis === "students" ? muatSiswa() : muatSoal(); }
     catch (err) { gagal(err); }
   }
+  // Ambil seluruh halaman siswa dan susun sebagai file CSV untuk diunduh.
   async function unduh() {
     const semua = [];
     try {

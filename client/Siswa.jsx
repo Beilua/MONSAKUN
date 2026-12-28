@@ -58,8 +58,10 @@ function Sidebar({ page, buka, logout }) {
   );
 }
 
+// Dashboard siswa: navigasi, progres belajar, peta, koleksi, dan permainan.
 export default function Siswa({ user, setUser, keluar }) {
   const { saved, write } = useStudentPlay();
+  // State utama dashboard: halaman aktif, level, survei, papan skor, dan error.
   const [tour, setTour] = useState(() => saved.tour ? null : 0);
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
@@ -85,6 +87,7 @@ export default function Siswa({ user, setUser, keluar }) {
     return () => window.removeEventListener("keydown", tutupDenganEscape);
   }, [konfirmasiKeluar]);
 
+  // Muat level dan leaderboard bersamaan; nomor request mengabaikan respons yang sudah kedaluwarsa.
   const muat = useCallback(() => {
     const request = ++refresh.current;
     Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
@@ -119,6 +122,7 @@ export default function Siswa({ user, setUser, keluar }) {
     setPage(tourSteps[tour + 1].page);
   }
 
+  // Mulai level kecuali ada survei wajib yang harus diselesaikan lebih dulu.
   function startLevel(level) {
     if (survey?.required) return buka("survei");
     closeTour(false);
@@ -126,12 +130,14 @@ export default function Siswa({ user, setUser, keluar }) {
   }
 
   function buka(halaman) {
+    // Tutup tutorial, pindah menu, kembali ke atas, lalu segarkan data dashboard.
     closeTour(false);
     window.scrollTo(0, 0);
     setPage(halaman);
     muat();
   }
 
+  // Simpan pilihan teman ke server dan perbarui data yang terlihat di dashboard.
   async function savePet(pet) {
     setSavingPet(true);
     setPetError("");
@@ -333,6 +339,7 @@ const KARTU_LATIHAN = [
 ];
 const URUTAN_LATIHAN = [3, 4, 2];
 
+// Halaman catatan berisi petunjuk permainan dan latihan pecahan contoh tanpa poin.
 function Tutorial({ karakter, replayTour }) {
   const [latihan, setLatihan] = useState(false);
   return (
@@ -366,6 +373,7 @@ function Tutorial({ karakter, replayTour }) {
   );
 }
 
+// Mini latihan lokal untuk mencoba menyusun cerita dan mengisi jawaban 1/4.
 function LatihanSemangka() {
   const [susunan, setSusunan] = useState([]);
   const [tahap, setTahap] = useState("susun");

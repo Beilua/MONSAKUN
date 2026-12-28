@@ -17,7 +17,9 @@ function read(key) {
 const StudentPlay = createContext(null);
 export const useStudentPlay = () => useContext(StudentPlay);
 
+// CONTEXT SISWA: bagikan status tutorial dan aksesori antar-komponen tanpa props berantai.
 export function StudentPlayProvider({ studentId, children }) {
+  // Kunci diberi ID siswa supaya preferensi satu akun tidak bercampur dengan akun lain.
   const prefix = `monsakun.student.${studentId}.`;
   const keys = ["tour", "equipped", ...accessories.map(({id}) => id)];
   const [saved, setSaved] = useState(() => Object.fromEntries(keys.map(key => [key, read(prefix + key)])));
@@ -32,6 +34,7 @@ export function StudentPlayProvider({ studentId, children }) {
     return () => window.removeEventListener("storage", sync);
   }, [prefix]);
 
+  // Simpan preferensi lokal lalu langsung perbarui state agar UI ikut berubah.
   function write(key, value) {
     try {
       if (value === null) localStorage.removeItem(prefix + key);

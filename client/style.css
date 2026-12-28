@@ -1,3 +1,4 @@
+/* GAYA UMUM: tipografi, warna, tombol, formulir, responsivitas, dan halaman login. */
 @import url("https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@500;700;800&display=swap");
 * { box-sizing: border-box; }
 body { margin: 0; background: #12232d; color: #f4ead5; font-family: Nunito, sans-serif; }

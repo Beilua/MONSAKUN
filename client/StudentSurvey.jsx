@@ -5,6 +5,7 @@ import "./survey.css";
 
 const faces = ["😞", "🙁", "😐", "🙂", "😄"];
 
+// Form survei siswa; jawaban dikirim ke server setelah pilihan dipilih.
 export default function StudentSurvey({ survey, companion, onSubmit }) {
   const [answer, setAnswer] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -17,6 +18,7 @@ export default function StudentSurvey({ survey, companion, onSubmit }) {
     if (!optional) heading.current?.focus();
   }, [optional]);
 
+  // Cegah kirim ganda, lalu tampilkan error jika penyimpanan gagal.
   async function send(event) {
     event.preventDefault();
     if (answer === null || saving) return;

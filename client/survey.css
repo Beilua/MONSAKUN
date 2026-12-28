@@ -1,3 +1,4 @@
+/* TAMPILAN SURVEI: kartu, pilihan jawaban, dan layout yang menyesuaikan ukuran layar. */
 .survey-card.kartu {
   max-width: 42rem;
   margin: 1rem auto;

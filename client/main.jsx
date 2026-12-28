@@ -11,9 +11,13 @@ import "./style.css";
 import "./dashboard.css";
 import "./journey.css";
 
+// PUSAT APLIKASI: cek sesi, lalu tampilkan Login, dashboard Siswa, atau dashboard Guru.
 function App() {
+  // undefined = sesi sedang diperiksa, null = belum login, objek = pengguna aktif.
   const [user, setUser] = useState(undefined);
+  // Saat aplikasi dibuka, cek apakah pengguna masih memiliki sesi aktif.
   useEffect(() => { api("/me").then((d) => setUser(d.user)).catch(() => setUser(null)); }, []);
+  // Efek suara global untuk klik dan navigasi; listener dibersihkan saat App dilepas.
   useEffect(() => {
     const saatKlik = (event) => {
       if (!(event.target instanceof Element)) return;
@@ -26,9 +30,11 @@ function App() {
     document.addEventListener("click", saatKlik);
     return () => document.removeEventListener("click", saatKlik);
   }, []);
+  // Minta server mengakhiri sesi, lalu kembalikan tampilan ke halaman login.
   const keluar = async () => { await api("/auth/logout", "POST", {}).catch(() => {}); setUser(null); };
   if (user === undefined) return <p className="memuat">Memuat...</p>;
   if (!user) return <Login onSuccess={setUser} />;
+  // Guru dan siswa memakai dashboard serta alur interaksi yang berbeda.
   return user.role === "guru"
     ? <Guru user={user} keluar={keluar} />
     : <StudentPlayProvider key={user.id} studentId={user.id}>

@@ -1,3 +1,4 @@
+// Nama ruang, karakter, dan posisi level dipakai bersama oleh komponen visual.
 export const RUANG = [
   ["Aula Bulan Purnama", "Lambang dan pecahan senilai"], ["Ruang Lilin", "Menyederhanakan dan membandingkan"],
   ["Menara Senja", "Membandingkan pecahan lanjutan"], ["Akar Kuno", "Mengurutkan, menjumlah, mengurang"],
@@ -11,6 +12,7 @@ export const castleHeight = 1536;
 export const castleFloors = [1506, 1176, 889, 596, 302];
 
 export function castleRoomBounds(level) {
+  // Ubah nomor level menjadi posisi dan tinggi lantainya pada gambar kastil.
   const index = level - 1;
   const top = castleFloors[index + 1] ?? 0;
   const bottom = index === 0 ? castleHeight : castleFloors[index];

@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Sprite } from "./Companion.jsx";
 
+// Urutan panduan awal: memilih teman, mengenal peta, lalu memulai latihan.
 export const tourSteps = [
   { page: "beranda", target: ".pet-choices", title: "Pilih temanmu",
     text: "Pilih Kucing, Ayam, atau Hamster. Ketuk temanmu saat bermain untuk membuka petunjuk." },
@@ -11,6 +12,7 @@ export const tourSteps = [
     text: "Pilih Mulai level. Susun kartu menjadi cerita, lalu isi pecahan yang kosong." },
 ];
 
+// Dialog panduan menyorot target aktif; juga mengelola fokus dan opsi suara browser.
 export default function StudentTour({ step, pet, next, close }) {
   const { title, text, target } = tourSteps[step];
   const dialog = useRef(null);

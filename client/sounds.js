@@ -1,3 +1,4 @@
+// Pemetaan jenis interaksi ke efek suara yang boleh diputar.
 const cues = {
   click: ["click-1", "click-2"],
   navigate: ["footstep-1"],
@@ -13,6 +14,7 @@ const lastClip = new Map();
 let active;
 let lastInteraction = -Infinity;
 
+// Putar efek suara acak dan hindari suara klik bertumpuk terlalu cepat.
 export function playCue(cue) {
   const interaction = ["click", "navigate", "card"].includes(cue);
   const now = performance.now();

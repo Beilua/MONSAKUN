@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Sprite } from "./Companion.jsx";
 import { accessories, accessoryImage, useStudentPlay } from "./StudentPlay.jsx";
 
+// Tampilkan hadiah aksesori ketika level selesai dan syarat bintangnya terpenuhi.
 export function RewardChest({ room, onClaim }) {
   const prize = useRef(null);
   const { saved, write } = useStudentPlay();
@@ -20,6 +21,7 @@ export function RewardChest({ room, onClaim }) {
     aria-label={`Buka peti Level ${room.level}`}>Buka peti</button>;
 }
 
+// Daftar aksesori yang sudah terbuka; tombol memilih atau melepas aksesori.
 export function Wardrobe({ pet, levels }) {
   const { saved, equipped, write } = useStudentPlay();
   const slots = useRef(new Map());

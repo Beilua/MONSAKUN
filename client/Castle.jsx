@@ -14,6 +14,7 @@ function route(from, to) {
   return [[50, floors[from]], ...steps, [50, floors[to]]];
 }
 
+// PETA LEVEL: gambar kastel menjadi latar, tombol tiap lantai menunjukkan status/progres.
 export default function Castle({ levels, pet, start, touring }) {
   const current = Math.max(0, levels.findLastIndex(l => l.terbuka));
   const [locked, setLocked] = useState(null);
@@ -29,6 +30,7 @@ export default function Castle({ levels, pet, start, touring }) {
     return () => clearTimeout(id);
   }, [locked]);
 
+  // Level terkunci memberi pesan; level terbuka memulai animasi lalu permainan.
   function visit(room, i) {
     if (walking) return;
     if (!room.terbuka) return setLocked(i);

@@ -7,7 +7,9 @@ import StudentSurvey from "./StudentSurvey.jsx";
 import { RewardChest } from "./StudentRewards.jsx";
 import { RUANG, castleArt, castleHeight, castleRoomBounds, gambarKarakter } from "./tema.js";
 
+// Mengatur satu sesi latihan: memuat soal, menerima jawaban, dan menunjukkan hasil.
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
+  // State soal: urutan kartu, isian, hasil/status server, timer, survei, dan drag-drop.
   const [intro, setIntro] = useState(true);
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
@@ -27,6 +29,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
 
   const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); setDrop(null); awal.current = null; };
 
+  // Muat soal level dan pilih soal pertama yang belum diselesaikan.
   useEffect(() => {
     window.scrollTo(0, 0);
     setSoal(null); reset();
@@ -62,7 +65,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     progresSebelumnya.current = sekarang;
   }, [level, tahap, status?.selesai, babakGoblin, no, soal]);
 
-  // Waktu soal mulai dihitung begitu soal terbuka.
+  // Mulai soal pada server; server mengembalikan status tersimpan dan waktu mulai resmi.
   useEffect(() => {
     if (!q || intro || (survey && !status?.selesai)) return undefined;
     let aktif = true;
@@ -90,6 +93,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     if (questionReady) document.querySelector(".question-heading")?.focus();
   }, [questionReady, q?.id]);
 
+  // Setelah survei tersimpan, lanjutkan alur soal bila survei sudah tidak wajib.
   function surveySaved(next) {
     setSurvey(next.required);
     if (!next.required && status?.selesai) {
@@ -166,6 +170,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     aksi(e);
   };
 
+  // Validasi input lalu kirim susunan kartu atau jawaban pecahan untuk dinilai server.
   async function periksa(e) {
     e?.preventDefault();
     if (sibuk) return;

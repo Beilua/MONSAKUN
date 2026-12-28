@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { api } from "./api.js";
 
 // localStorage bisa gagal di mode privat, jadi dibungkus try/catch.
+// Simpan ID pengguna pilihan Ingat saya, dengan aman bila storage diblokir.
 const store = {
   get: () => { try { return localStorage.getItem("idTersimpan") || ""; } catch { return ""; } },
   set: (v) => { try { v ? localStorage.setItem("idTersimpan", v) : localStorage.removeItem("idTersimpan"); } catch { /* abaikan */ } },
 };
 
+// Halaman autentikasi menyediakan formulir masuk dan pendaftaran siswa.
 export default function Login({ onSuccess }) {
+  // mode mengatur panel login/registrasi; config berasal dari aturan registrasi server.
   const [mode, setMode] = useState("login");
   const [config, setConfig] = useState({ buka: true, butuhKode: false });
   useEffect(() => { api("/auth/config").then(setConfig).catch(() => {}); }, []);
@@ -46,6 +49,7 @@ function Isian({ label, value, onChange, ...lain }) {
 }
 
 function FormLogin({ aktif, onSuccess }) {
+  // Nilai form, pilihan role, status proses, dan error hanya untuk tampilan login.
   const [role, setRole] = useState("siswa");
   const [id, setId] = useState(store.get);
   const [password, setPassword] = useState("");
@@ -53,6 +57,7 @@ function FormLogin({ aktif, onSuccess }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Kirim kredensial ke server; bila berhasil, teruskan data pengguna ke App.
   async function kirim(e) {
     e.preventDefault();
     setError(""); setLoading(true);
@@ -84,11 +89,13 @@ function FormLogin({ aktif, onSuccess }) {
 }
 
 function FormDaftar({ aktif, config, onSuccess }) {
+  // Form registrasi mengumpulkan nama, sandi, konfirmasi, dan kode kelas bila diminta.
   const [f, setF] = useState({ nama: "", password: "", ulang: "", kode: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const ubah = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
+  // Validasi konfirmasi sandi sebelum meminta server membuat akun.
   async function kirim(e) {
     e.preventDefault();
     if (f.password !== f.ulang) return setError("Ulangan kata sandi belum sama.");

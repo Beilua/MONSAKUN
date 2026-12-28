@@ -16,6 +16,7 @@ const accessoryBounds = {
   "syal-hijau": [4, 6, 9],
 };
 
+// Gambar sprite teman, termasuk aksesori yang sedang dipakai siswa.
 export function Sprite({ pet = PETS[0], happy = false }) {
   const equipped = useStudentPlay()?.equipped;
   const image = pet.id + (happy ? "-happy" : "");
@@ -33,6 +34,7 @@ export function Sprite({ pet = PETS[0], happy = false }) {
   </span>;
 }
 
+// Tombol teman membuka petunjuk singkat selama siswa menjelajahi aplikasi.
 export default function Companion({ pet = PETS[0], happy, thinking, hint = "Buka Peta dan pilih ruangan yang bersinar!" }) {
   const [open, setOpen] = useState(false);
   return <button type="button" className={"guide" + (happy || open ? " pleased" : thinking ? " thinking" : "")}
