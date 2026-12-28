@@ -1,3 +1,4 @@
+// memeriksa struktur soal dan menyiapkan migrasi data lama ketika penyimpanan lokal dibuka
 import { createHash } from "node:crypto";
 import { aturanIsianValid } from "./nilai.js";
 
@@ -6,9 +7,11 @@ const teksAda = (value) => typeof value === "string" && value.trim().length > 0;
 const bulat = (value, min, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
 const kelasValid = (value) => teksAda(value) && value === value.trim() && value.length <= 10 && !value.includes("\0");
+// membuat identitas tetap untuk salinan soal lama pada kelas tambahan
 export const legacyCopyId = (kelas, id) => "legacy-" + createHash("sha256")
   .update(`${[...kelas].length}:${kelas}${id}`).digest("hex");
 
+// memeriksa struktur kartu solusi dan bentuk jawaban sebelum soal digunakan
 export function formatSoalValid(q) {
   return Boolean(q && bulat(q.level, 1, 5) && bulat(q.nomor, 1, 2147483647)
     && teksAda(q.model) && teksAda(q.jawaban)
@@ -22,6 +25,7 @@ export function formatSoalValid(q) {
       && new Set(s).size === s.length && s.every((i) => bulat(i, 0, q.cards.length - 1))));
 }
 
+// memigrasikan data lama dan memeriksa hubungan antar akun soal serta percobaan
 export function validasiDataLokal(db) {
   const users = new Map();
   const questions = new Map();

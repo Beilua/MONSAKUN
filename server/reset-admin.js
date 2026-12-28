@@ -1,3 +1,4 @@
+// mengatur ulang akun guru melalui terminal dengan membaca pengaturan penyimpanan yang aktif
 import { stdin, stderr } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";

@@ -1,3 +1,4 @@
+// memandu guru mengisi informasi soal dan menyusun kartu sebelum meninjau serta menerbitkan soal
 import { useEffect, useRef, useState } from "react";
 import { aturanIsianValid } from "../server/nilai.js";
 import { api } from "./api.js";
@@ -5,10 +6,12 @@ import AnswerChoices from "./AnswerChoices.jsx";
 
 const steps = ["Detail soal", "Kartu dan jawaban", "Pratinjau"];
 
+// mengubah isian editor menjadi aturan jawaban yang dipahami server
 function acceptedRule(answer) {
   return answer.range ? `antara:${answer.lower.trim()}:${answer.upper.trim()}` : answer.text.trim();
 }
 
+// membaca aturan jawaban tersimpan kembali ke format formulir
 function readAnswer(rule) {
   const [prefix, lower = "", upper = ""] = rule.split(":");
   return { range: prefix === "antara", lower, upper, text: prefix === "antara" ? "" : rule };
@@ -16,9 +19,11 @@ function readAnswer(rule) {
 
 export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpired }) {
   const [form, setForm] = useState(initial);
+  // beri kartu identitas tetap supaya perubahan posisi daftar tidak mengubah rujukan susunan
   const [cards, setCards] = useState(() => (initial.cards ?? ["", "", ""]).map((text, id) => ({ id, text })));
   const [solutions, setSolutions] = useState(initial.solutions ?? [[]]);
   const [answers, setAnswers] = useState(() => (initial.terima ?? [""]).map(readAnswer));
+  // gunakan pilihan ganda pada soal baru dan pertahankan jenis jawaban soal lama
   const [answerMode, setAnswerMode] = useState(initial.pilihan || !initial.id ? "choice" : "text");
   const [choices, setChoices] = useState(() => initial.pilihan ?? ["", "", ""]);
   const [correctChoice, setCorrectChoice] = useState(() => initial.pilihan?.indexOf(initial.jawaban) ?? -1);
@@ -28,11 +33,14 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
   const [previewAnswer, setPreviewAnswer] = useState(false);
   const heading = useRef(null);
   const nextCard = useRef(cards.length);
+  // nomor permintaan membantu editor mengabaikan saran dari pilihan level yang sudah berubah
   const pendingNumber = useRef(0);
   const multipleChoice = answerMode === "choice";
   const choiceText = choices.map((choice) => choice.trim());
+  // ambil jawaban dari opsi terpilih atau dari isian sesuai mode soal
   const correctAnswer = multipleChoice ? choiceText[correctChoice] ?? "" : form.jawaban.trim();
 
+  // pindahkan fokus ke judul langkah agar perpindahan terbaca saat memakai papan ketik
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => () => { pendingNumber.current++; }, []);
 
@@ -41,14 +49,17 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
     setMessage("");
   };
 
+  // memuat saran nomor soal ketika guru memilih level
   async function selectLevel(value) {
     const level = Number(value);
     const request = ++pendingNumber.current;
     setForm((previous) => ({ ...previous, level, nomor: initial.id ? previous.nomor : "" }));
     setMessage("");
+    // pertahankan nomor soal yang sudah ada saat guru mengedit soal
     if (initial.id) return;
     try {
       const data = await api(`/admin/questions?level=${level}&page=1&limit=1`);
+      // gunakan saran server selama pilihan level masih sama dan nomor belum diisi
       if (request === pendingNumber.current) {
         setForm((previous) => ({ ...previous, nomor: previous.nomor || (data.nextNumber ?? "") }));
       }
@@ -59,12 +70,14 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
     }
   }
 
+  // menghapus kartu dan membersihkan rujukannya dari semua susunan jawaban
   function removeCard(id) {
     setCards(cards.filter((card) => card.id !== id));
     setSolutions(solutions.map((order) => order.filter((key) => key !== id)));
     setMessage("");
   }
 
+  // memilih atau melepas kartu pada salah satu susunan yang diterima
   function toggleCard(index, id) {
     setSolutions(solutions.map((order, i) => {
       if (i !== index) return order;
@@ -73,15 +86,18 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
     setMessage("");
   }
 
+  // perbarui satu aturan jawaban tanpa mengubah aturan lain dalam daftar
   function changeAnswer(index, changes) {
     setAnswers(answers.map((answer, i) => i === index ? { ...answer, ...changes } : answer));
     setMessage("");
   }
 
+  // memvalidasi isian sebelum pindah tahap atau mengirim soal dari tahap pratinjau
   async function advance(event) {
     event.preventDefault();
     if (busy) return;
     setMessage("");
+    // minta guru mengisi misi sebelum masuk ke penyusunan kartu
     if (step === 0 && !form.model.trim()) {
       setMessage("Tulis misi untuk siswa.");
       return;
@@ -89,14 +105,17 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
     const cardText = cards.map((card) => card.text.trim());
     const accepted = multipleChoice ? [correctAnswer] : answers.map(acceptedRule);
     if (step === 1) {
+      // tolak kartu kosong atau berulang agar isi tiap pilihan kartu berbeda
       if (cardText.some((text) => !text) || new Set(cardText).size !== cardText.length) {
         setMessage("Isi semua kartu dengan kalimat yang berbeda.");
         return;
       }
+      // samakan panjang semua solusi karena permainan menyediakan satu jumlah slot per soal
       if (solutions.some((order) => order.length < 2 || order.length !== solutions[0].length)) {
         setMessage("Pilih minimal dua kartu untuk setiap susunan. Jumlah kartu harus sama pada semua susunan.");
         return;
       }
+      // untuk pilihan ganda wajib ada tiga opsi berbeda dan satu jawaban ditandai benar
       if (multipleChoice && (choiceText.some((choice) => !choice) || new Set(choiceText).size !== 3)) {
         setMessage("Isi tiga pilihan jawaban yang berbeda.");
         return;
@@ -105,11 +124,13 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
         setMessage("Pilih satu jawaban yang benar.");
         return;
       }
+      // pastikan jawaban yang ditampilkan dan aturan isian bisa dipahami penilai
       if (!correctAnswer || accepted.some((rule) => rule.length > 60 || !aturanIsianValid(rule))) {
         setMessage("Isi jawaban yang ditampilkan dan periksa semua jawaban yang diterima. Batas pecahan harus berurutan dari kecil ke besar.");
         return;
       }
     }
+    // simpan perpindahan sebagai keadaan editor sampai guru mencapai tahap penerbitan
     if (step < 2) {
       setStep(step + 1);
       return;
@@ -121,12 +142,14 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
         level: form.level, nomor: form.nomor, topik: form.topik, model: form.model,
         jawaban: correctAnswer, terima: accepted, cards: cardText,
         pilihan: multipleChoice ? choiceText : null, umpan_balik: form.umpan_balik ?? "",
+        // ubah identitas kartu yang dipakai editor menjadi indeks kartu dalam data api
         solutions: solutions.map((order) => order.map((id) => cards.findIndex((card) => card.id === id))),
       });
       onSave(result.question, Boolean(initial.id));
     } catch (error) {
       if (error.status === 401) onExpired();
       else {
+        // kembali ke detail soal agar guru bisa memperbaiki benturan data
         if (error.status === 409) setStep(0);
         setMessage(error.status === 409 ? error.message : error.message || "Soal gagal disimpan. Coba lagi.");
       }
@@ -141,6 +164,7 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
         {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>{label}</li>)}
       </ol>
       <h2 id="judul-editor-soal" ref={heading} tabIndex={-1}>{steps[step]}</h2>
+      {/* tahap pertama menentukan level nomor dan konteks soal */}
       {step === 0 && <>
         <div className="grid">
           <label className="field">Level
@@ -161,6 +185,7 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
             onChange={(event) => update("model", event.target.value)}/>
         </label>
       </>}
+      {/* tahap kedua merangkai kartu dan menentukan susunan serta jawaban yang diterima */}
       {step === 1 && <>
         <fieldset>
           <legend>Kartu kalimat</legend>
@@ -259,6 +284,7 @@ export default function TeacherProblem({ initial, kelas, onClose, onSave, onExpi
             onChange={(event) => update("umpan_balik", event.target.value)}/>
         </label>
       </>}
+      {/* tahap terakhir memperlihatkan soal sebelum diterbitkan */}
       {step === 2 && <>
         <div className="baris">
           <strong>Kelas {kelas} · Level {form.level} · Soal {form.nomor}</strong>

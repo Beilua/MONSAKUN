@@ -1,3 +1,4 @@
+// memuat sesi awal dan memilih halaman masuk atau dasbor berdasarkan peran pengguna
 import { playCue } from "./sounds.js";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -14,8 +15,10 @@ import "./journey.css";
 function App() {
   const [user, setUser] = useState(undefined);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  // memulihkan pengguna dari sesi yang sudah ada saat halaman pertama kali dibuka
   useEffect(() => { api("/me").then((d) => setUser(d.user)).catch(() => setUser(null)); }, []);
   useEffect(() => {
+    // memutar bunyi klik untuk tombol yang memenuhi syarat di seluruh aplikasi
     const saatKlik = (event) => {
       if (!(event.target instanceof Element)) return;
       const kontrol = event.target.closest("button:not(:disabled), a, [role='button'], input[type='checkbox']:not(:disabled), summary");

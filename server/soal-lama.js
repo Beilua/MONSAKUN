@@ -1,5 +1,6 @@
-// Bank soal pecahan kelas 4 SD (50 soal), dibuat dari spreadsheet bank-soal-pecahan-monsakun.
-// Level 1-2 di spreadsheet = Level 1 di website, 3-4 = Level 2, dan seterusnya.
+// menyimpan bank pecahan awal sebagai pembanding saat memperbarui soal bawaan
+// menyimpan lima puluh soal pecahan untuk kelas empat sekolah dasar
+// menggabungkan dua level lembar kerja menjadi satu level permainan secara berurutan
 const SOAL = [
   {"id": "L1-1", "level": 1, "nomor": 1, "topik": "Mengenal lambang dan nilai pecahan", "model": "Susun cerita untuk pecahan 1/4.", "jawaban": "1/4", "terima": ["1/4"], "cards": ["Sebuah semangka dipotong jadi 4 bagian, tapi ukurannya beda-beda.", "Dina mengambil 4 bagian.", "Bagian semangka yang diambil Dina bernilai pecahan __.", "Sebuah semangka dipotong jadi 4 bagian sama besar.", "Dina mengambil 1 bagian."], "solutions": [[3, 4, 2]]},
   {"id": "L1-2", "level": 1, "nomor": 2, "topik": "Mengenal lambang dan nilai pecahan", "model": "Susun cerita agar kita tahu nama angka 3 pada pecahan 3/7.", "jawaban": "Pembilang", "terima": ["pembilang"], "cards": ["Jadi, angka 3 disebut __ (pembilang atau penyebut).", "Angka 3 ada di atas garis pecahan, artinya banyak bagian yang diambil.", "Angka 3 artinya banyak bagian seluruhnya.", "Angka 3 ada di bawah garis pecahan.", "Ada pecahan 3/7."], "solutions": [[4, 1, 0]]},

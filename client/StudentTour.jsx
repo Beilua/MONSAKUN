@@ -1,7 +1,9 @@
+// memandu siswa mengenali halaman dengan menyorot elemen antarmuka pada setiap langkah
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Sprite } from "./Companion.jsx";
 
+// menyimpan urutan langkah dan elemen sasaran yang disorot
 export const tourSteps = [
   { page: "beranda", target: ".pet-choices", title: "Pilih temanmu",
     text: "Pilih Kucing, Ayam, atau Hamster. Ketuk temanmu saat bermain untuk membuka petunjuk." },
@@ -27,6 +29,7 @@ export default function StudentTour({ step, pet, next, close }) {
     panel.showModal();
     heading.current.focus({ preventScroll: true });
 
+    // mengukur elemen sasaran agar sorotan mengikuti ukuran dan posisi terbaru
     function update(recenter = false) {
       const element = dashboard.querySelector(target);
       const available = panel.getBoundingClientRect().top - 8;
@@ -65,6 +68,7 @@ export default function StudentTour({ step, pet, next, close }) {
     };
   }, [target]);
 
+  // menggunakan sintesis suara peramban untuk membacakan panduan dalam bahasa indonesia
   function read() {
     setSpeechStatus("");
     window.speechSynthesis.cancel();

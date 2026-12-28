@@ -1,3 +1,4 @@
+// memutar musik latar berulang setelah interaksi pengguna dan menyediakan tombol untuk mengatur suara
 import { useEffect, useRef, useState } from "react";
 
 const preference = "monsakun.music-muted";
@@ -11,6 +12,7 @@ export default function BackgroundMusic() {
     const audio = audioRef.current;
     audio.volume = 0.12;
 
+    // memulai musik setelah masukan pengguna agar sesuai dengan aturan putar otomatis peramban
     const startMusic = (event) => {
       if (event.target instanceof Element && event.target.closest(".musik-latar")) return;
       if (audio.paused) audio.play().catch(() => {});

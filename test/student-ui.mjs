@@ -1,4 +1,4 @@
-// npm run build first. Supply Playwright and its Chromium via the environment or a local installation.
+// jalankan kompilasi terlebih dahulu dan sediakan playwright serta chromium melalui lingkungan atau pemasangan lokal
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { buatSoal } from "../server/soal.js";
 import { startServer } from "../server/startup.js";
+// memuat playwright dan membuka server dengan berkas data yang terisolasi
 const {chromium} = await import(process.env.PLAYWRIGHT_PATH || "playwright");
 const dir = await mkdtemp(join(tmpdir(),"student-browser-"));
 const server = await startServer({DATA_FILE:join(dir,"db.json"), NODE_ENV:"test", PORT:"0",LOCAL_DEMO:"1",
@@ -39,6 +40,7 @@ try {
     }
     let starts = 0;
     page.on("request", req => { if (req.url().endsWith("/start")) starts++; });
+    // membuka aplikasi pada peramban untuk menguji alur siswa
     await page.goto(url);
     const registrationTab = page.getByRole("button", { name: "Registrasi", exact: true });
     const registrationToggle = page.getByRole("button", { name: "Buat akun baru", exact: true });
@@ -188,6 +190,7 @@ try {
       await page.getByText("Pita Merah tersimpan di Koleksi.").waitFor();
     }
     if (width === 768) {
+      // memastikan perubahan yang tersimpan tetap tampil setelah halaman dimuat ulang
       await page.reload();
       await click("Lainnya");
       await click("Survei");
@@ -247,6 +250,7 @@ try {
         }
       }
     }
+    // memastikan perubahan yang tersimpan tetap tampil setelah halaman dimuat ulang
     await page.reload();
     await el(".home-quest .worn-accessory").waitFor();
     assert.equal(await el(".student-tour").count(),0);
@@ -255,7 +259,7 @@ try {
       try {
         await returning.goto(url);
         const login = returning.getByRole("form", { name: "Login", exact: true });
-        await login.getByLabel("Nama atau NIS").fill(studentName);
+        await login.getByLabel("Nama").fill(studentName);
         await login.getByLabel("Kata sandi", { exact: true }).fill(password);
         await login.getByRole("button", { name: "Masuk", exact: true }).click();
         await returning.locator(".home-quest").waitFor();

@@ -1,6 +1,7 @@
--- Jalankan di Supabase > SQL Editor. Dapat dijalankan ulang tanpa menghapus data.
+-- jalankan di penyunting sql supabase dan ulangi bila perlu untuk menerapkan migrasi
 begin;
 
+-- menyimpan akun dan identitas pemain atau guru
 create table if not exists public.users (
   id text primary key,
   role text not null check (role in ('siswa','guru')),
@@ -13,6 +14,9 @@ create table if not exists public.users (
   pelajaran text default '',
   karakter int default 1
 );
+create unique index if not exists users_student_name_key on public.users (nama) where role = 'siswa';
+
+-- menyimpan isi soal kartu dan susunan yang diterima
 create table if not exists public.questions (
   id text primary key,
   level int not null,
@@ -24,6 +28,7 @@ create table if not exists public.questions (
   cards jsonb not null,
   solutions jsonb not null
 );
+-- menyimpan satu catatan percobaan untuk setiap pasangan siswa dan soal
 create table if not exists public.progress (
   id text primary key,
   student_id text not null references public.users(id) on delete cascade,
@@ -36,6 +41,7 @@ create table if not exists public.progress (
   started_at bigint,
   solved_at bigint
 );
+-- menyimpan hubungan sesi dengan akun serta masa berlakunya
 create table if not exists public.sessions (
   id text primary key,
   user_id text not null references public.users(id) on delete cascade,
@@ -48,6 +54,7 @@ create index if not exists progress_question_idx on public.progress (question_id
 create index if not exists sessions_user_idx on public.sessions (user_id);
 create index if not exists sessions_expires_idx on public.sessions (expires_at);
 
+-- menambahkan kolom untuk revisi progres dan pembaruan format soal
 alter table public.users add column if not exists progress_version uuid;
 
 alter table public.questions add column if not exists pilihan jsonb;
@@ -69,7 +76,7 @@ begin
       and attname = 'kelas' and not attisdropped) then
     alter table public.questions add column kelas text not null default '4A';
 
-    -- Sebelum migrasi, semua kelas memakai bank yang sama.
+    -- sebelum migrasi semua kelas menggunakan bank soal yang sama
     with mapping as materialized (
       select q.id, classes.kelas,
         'legacy-' || encode(sha256(convert_to(char_length(classes.kelas) || ':' || classes.kelas || q.id, 'UTF8')), 'hex') as copy_id
@@ -94,7 +101,7 @@ create index if not exists progress_solved_idx on public.progress (student_id, s
 create index if not exists progress_last_wrong_idx on public.progress (student_id, solved_at desc, question_id desc)
   where solved_at is not null and wrong > 0;
 
--- Sebelum ada versi soal, isi snapshot dari konten terakhir yang masih tersedia.
+-- mengisi salinan percobaan lama dengan isi soal terakhir yang masih tersedia
 update public.progress p set snapshot = to_jsonb(q)
   from public.questions q where p.question_id = q.id and p.snapshot is null;
 alter table public.progress alter column snapshot set not null;
@@ -110,6 +117,7 @@ begin
 end
 $$;
 
+-- menyeragamkan masukan jawaban sebelum aturan isian diperiksa
 create or replace function public.normalize_answer(value text)
 returns text language sql immutable set search_path = ''
 as $$
@@ -120,6 +128,7 @@ as $$
     '[[:space:]]*\m(kg|km|bagian|buah|liter|meter)[[:space:]]*$|[[:space:]]+$', '', 'g');
 $$;
 
+-- memastikan aturan jawaban tetap atau rentang memenuhi format
 create or replace function public.answer_rule_valid(value text)
 returns boolean language plpgsql immutable set search_path = ''
 as $$
@@ -147,6 +156,7 @@ begin
 end;
 $$;
 
+-- memeriksa struktur soal yang tersimpan termasuk solusi dan pilihan jawaban
 create or replace function public.question_format_valid(q jsonb)
 returns boolean
 language plpgsql immutable
@@ -201,7 +211,7 @@ begin
 end;
 $$;
 
--- Versi disimpan per siswa karena penilaian bergantung pada riwayat soal siswa.
+-- menyimpan revisi progres per siswa karena penilaian memakai riwayat masing masing
 create or replace function public.save_progress(
   expected_password text, expected_version uuid, next_version uuid, progress_row jsonb
 )
@@ -215,18 +225,21 @@ declare
   question public.questions;
   prior_snapshot jsonb;
 begin
+  -- ubah data json kiriman server menjadi bentuk baris progres
   select * into item from pg_catalog.jsonb_populate_record(null::public.progress, progress_row);
 
-  -- Let different students solve concurrently, while excluding changes to the question bank.
+  -- mengizinkan beberapa siswa menjawab secara bersamaan sambil menahan penulisan bank soal
   if item.solved_at is not null then
     perform pg_catalog.pg_advisory_xact_lock_shared(76032, 1);
   end if;
 
+  -- tahan perubahan pada baris soal selama data percobaan dicocokkan
   select * into question from public.questions where id = item.question_id for share;
   if not found then
     return false;
   end if;
 
+  -- pastikan akun siswa masih berasal dari kelas yang benar dan revisi progres masih sesuai
   perform 1 from public.users
     where id = item.student_id and role = 'siswa' and kelas = question.kelas and password = expected_password
       and progress_version is not distinct from expected_version
@@ -235,6 +248,7 @@ begin
     return false;
   end if;
 
+  -- ambil salinan sebelumnya untuk membedakan percobaan baru dan lanjutan
   select snapshot into prior_snapshot from public.progress
     where student_id = item.student_id and question_id = item.question_id;
   if (prior_snapshot is null and (question.archived or item.snapshot is distinct from to_jsonb(question)))
@@ -242,12 +256,14 @@ begin
     return false;
   end if;
 
+  -- tambahkan progres baru atau perbarui hasil pada pasangan siswa dan soal yang sama
   insert into public.progress (id, student_id, question_id, wrong, score, base, arranged, susunan, started_at, solved_at, snapshot)
     values (item.id, item.student_id, item.question_id, item.wrong, item.score, item.base,
       item.arranged, item.susunan, item.started_at, item.solved_at, item.snapshot)
     on conflict (student_id, question_id) do update set
       wrong = excluded.wrong, score = excluded.score, base = excluded.base, arranged = excluded.arranged,
       susunan = excluded.susunan, started_at = excluded.started_at, solved_at = excluded.solved_at;
+  -- ganti revisi akun setelah penulisan agar permintaan lama dapat dikenali
   update public.users set progress_version = next_version where id = item.student_id;
   return true;
 end;
@@ -255,6 +271,7 @@ $$;
 revoke all on function public.save_progress(text, uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.save_progress(text, uuid, uuid, jsonb) to service_role;
 
+-- membuat akun siswa beserta sesi awal dalam satu transaksi
 create or replace function public.register_student(student_row jsonb, session_row jsonb)
 returns void
 language plpgsql
@@ -277,6 +294,7 @@ $$;
 revoke all on function public.register_student(jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.register_student(jsonb, jsonb) to service_role;
 
+-- menyimpan hitungan percobaan autentikasi lintas proses server
 create table if not exists public.auth_rate_limits (
   key text primary key,
   count int not null,
@@ -287,6 +305,7 @@ alter table public.auth_rate_limits enable row level security;
 revoke all on public.auth_rate_limits from public, anon, authenticated;
 grant select, insert, update, delete on public.auth_rate_limits to service_role;
 
+-- mencatat percobaan dan menentukan waktu tunggu berdasarkan aturan yang diberikan server
 create or replace function public.take_rate_limits(rules jsonb)
 returns jsonb
 language plpgsql
@@ -298,7 +317,7 @@ declare
   bucket public.auth_rate_limits;
   attempt_time timestamptz;
 begin
-  -- Aplikasi selalu mengirim aturan dalam urutan IP, pasangan IP dan akun, lalu akun.
+  -- memproses aturan batas dalam urutan alamat ip lalu pasangan ip dan akun lalu akun
   for rule in select * from pg_catalog.jsonb_to_recordset(rules) as r(key text, "limit" int, seconds int)
   loop
     attempt_time := pg_catalog.clock_timestamp();
@@ -322,6 +341,7 @@ $$;
 revoke all on function public.take_rate_limits(jsonb) from public, anon, authenticated;
 grant execute on function public.take_rate_limits(jsonb) to service_role;
 
+-- menghapus catatan pembatasan setelah masa hitungnya habis
 create or replace function public.prune_rate_limits()
 returns void
 language sql
@@ -336,6 +356,7 @@ $$;
 revoke all on function public.prune_rate_limits() from public, anon, authenticated;
 grant execute on function public.prune_rate_limits() to service_role;
 
+-- menambahkan titik awal hitungan soal dan penyimpanan jawaban survei
 alter table public.users add column if not exists survey_base int;
 alter table public.users add column if not exists survey_answers jsonb not null default '{}';
 update public.users u set survey_base = (
@@ -344,6 +365,7 @@ update public.users u set survey_base = (
 alter table public.users alter column survey_base set default 0;
 alter table public.users alter column survey_base set not null;
 
+-- menyimpan respons survei dengan pemeriksaan keadaan akun dan progres
 create or replace function public.save_survey(
   student text, expected_class text, expected_password text, expected_version uuid,
   checkpoint text, response jsonb
@@ -367,11 +389,13 @@ grant execute on function public.save_survey(text,text,text,uuid,text,jsonb) to 
 alter table public.users add column if not exists unlocked_level int not null default 0
   check (unlocked_level between 0 and 5);
 
+-- mengambil soal dan progres yang dibutuhkan permainan termasuk ringkasan serta rentetan benar
 create or replace function public.game_state(class_name text, student text, target_level int, target_question text)
 returns jsonb
 language sql stable
 set search_path = ''
 as $$
+  -- mulai dari bank soal aktif kelas untuk memilih soal dan menghitung ringkasan level
   with active as materialized (
     select id, level from public.questions where kelas = class_name and not archived
   ), selected as materialized (
@@ -383,11 +407,13 @@ as $$
     from active a left join public.progress p
       on p.student_id = student and p.question_id = a.id and p.solved_at is not null
     group by a.level
+  -- cari kesalahan terakhir untuk menentukan awal rentetan jawaban benar
   ), last_wrong as (
     select solved_at, question_id from public.progress
       where student_id = student and solved_at is not null and wrong > 0
       order by solved_at desc, question_id desc limit 1
   )
+  -- kemas ringkasan dan riwayat siswa menjadi satu respons permainan
   select jsonb_build_object(
     'levels', coalesce((select jsonb_agg(l order by level) from levels l), '[]'),
     'questions', coalesce((select jsonb_agg(q) from selected q), '[]'),
@@ -404,6 +430,7 @@ as $$
   );
 $$;
 
+-- menghasilkan statistik siswa dan peringkat kelas untuk tampilan berpaginasi
 create or replace function public.student_stats(class_name text, query_text text, page_offset int,
   page_size int, self_id text, public_board boolean, minimum_solved int)
 returns jsonb
@@ -411,7 +438,7 @@ language sql stable
 set search_path = ''
 as $$
   with totals as (
-    select u.id, u.nama, u.username, u.kelas, u.karakter, count(p.solved_at) as selesai,
+    select u.id, u.nama, u.kelas, u.karakter, count(p.solved_at) as selesai,
       coalesce(sum(p.score), 0) as skor, coalesce(sum(p.wrong), 0) as salah
     from public.users u left join public.progress p on p.student_id = u.id
     where u.role = 'siswa' and (public_board or u.kelas = class_name) group by u.id
@@ -424,7 +451,7 @@ as $$
     from eligible
   ), page as materialized (
     select *, case when layak then position end as peringkat from ranked
-      where public_board or strpos(lower(nama || ' ' || username || ' ' || kelas), query_text) > 0
+      where public_board or strpos(lower(nama), query_text) > 0
       order by position offset page_offset limit page_size + 1
   )
   select jsonb_build_object(
@@ -439,6 +466,7 @@ as $$
   );
 $$;
 
+-- menghasilkan statistik percobaan per soal untuk daftar guru
 create or replace function public.question_stats(class_name text, level_filter int, page_offset int, page_size int)
 returns jsonb
 language sql stable
@@ -465,11 +493,12 @@ as $$
       from public.questions where kelas = class_name and level = level_filter and not archived));
 $$;
 
+-- menambahkan pilihan teman nomor revisi dan riwayat bintang
 alter table public.users add column if not exists mascot text check (mascot in ('cat','chicken','hamster'));
 alter table public.users add column if not exists mascot_revision integer not null default 0 check (mascot_revision >= 0);
 alter table public.users add column if not exists mascot_stars integer[] not null default array[0,0,0,0,0];
 
--- Preserve the best star count for each level even when the class question bank changes.
+-- menyimpan bintang terbaik tiap level saat bank soal kelas berubah
 create or replace function public.credit_mascot_stars(student text, class_name text)
 returns void language sql set search_path = '' as $$
   with levels as (
@@ -484,7 +513,7 @@ returns void language sql set search_path = '' as $$
       left join levels l on l.level = n order by n)
     where u.id = student and exists (select 1 from levels l where l.stars > u.mascot_stars[l.level]);
 $$;
--- Keep the highest level ever open. Only the one-time recovery uses older stars and snapshots.
+-- menjaga level tertinggi yang pernah terbuka dan memakai riwayat lama hanya saat pemulihan awal
 create or replace function public.remember_level_access(student text, class_name text, recover boolean)
 returns void language sql set search_path = '' as $$
   with levels as (
@@ -508,7 +537,7 @@ returns void language sql set search_path = '' as $$
     where u.id = student and u.kelas = class_name and u.role = 'siswa' and u.unlocked_level < t.level;
 $$;
 
--- Statement-level locking runs before row locks, in the same order as save_progress.
+-- mengunci perubahan bank sebelum penguncian baris dengan urutan yang sama seperti penyimpanan progres
 create or replace function public.lock_question_bank()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -519,6 +548,7 @@ drop trigger if exists question_bank_lock on public.questions;
 create trigger question_bank_lock before insert or update or delete on public.questions
   for each statement execute function public.lock_question_bank();
 
+-- mencatat akses siswa sebelum perubahan bank soal memengaruhi ketuntasan level
 create or replace function public.remember_before_question_change()
 returns trigger language plpgsql set search_path = '' as $$
 declare
@@ -541,6 +571,7 @@ drop trigger if exists remember_question_access on public.questions;
 create trigger remember_question_access before insert or update of archived,level or delete on public.questions
   for each row execute function public.remember_before_question_change();
 
+-- memperbarui bintang dan akses level ketika penyelesaian soal tercatat
 create or replace function public.credit_completed_problem()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -552,6 +583,7 @@ drop trigger if exists mascot_problem_credit on public.progress;
 create trigger mascot_problem_credit after insert or update of solved_at on public.progress
   for each row when (new.solved_at is not null) execute function public.credit_completed_problem();
 
+-- menghitung kembali bintang yang bisa dicatat setelah level soal atau status arsip berubah
 create or replace function public.credit_changed_level()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -574,6 +606,7 @@ revoke all on function public.credit_mascot_stars(text,text), public.credit_comp
 grant execute on function public.credit_mascot_stars(text,text), public.credit_completed_problem(), public.credit_changed_level()
   to service_role;
 
+-- menyediakan penanda kesiapan dan versi skema untuk pemeriksaan server
 create or replace function public.monsakun_ready()
 returns boolean language sql stable set search_path = ''
 as $$ select true; $$;
@@ -587,7 +620,7 @@ revoke all on function public.game_state(text,text,int,text), public.student_sta
 grant execute on function public.game_state(text,text,int,text), public.student_stats(text,text,int,int,text,boolean,int),
   public.question_stats(text,int,int,int), public.monsakun_ready(), public.monsakun_ready(int) to service_role;
 
--- Periksa penulisan baru tanpa menolak baris lama yang dibuat oleh validasi versi sebelumnya.
+-- memeriksa penulisan baru sebelum memvalidasi baris lama
 do $$
 begin
   if not exists (select from pg_constraint where conname = 'users_karakter_check' and conrelid = 'public.users'::regclass) then
@@ -607,7 +640,7 @@ begin
 end
 $$;
 
--- Validasi data lama dan tampilkan ID baris pertama yang perlu diperbaiki.
+-- memeriksa data lama dan menampilkan identitas baris pertama yang perlu diperbaiki
 do $$
 declare
   invalid_id text;
@@ -654,6 +687,7 @@ alter table public.users validate constraint users_karakter_check;
 alter table public.questions validate constraint questions_format_check;
 alter table public.progress validate constraint progress_format_check;
 
+-- mengaktifkan pembatasan akses tingkat baris pada tabel utama
 alter table public.users enable row level security;
 alter table public.questions enable row level security;
 alter table public.progress enable row level security;

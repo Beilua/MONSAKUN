@@ -1,3 +1,4 @@
+// mengelola satu sesi permainan level mulai dari memuat soal sampai merayakan penyelesaian level
 import { playCue } from "./sounds.js";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
@@ -9,15 +10,18 @@ import { RewardChest } from "./StudentRewards.jsx";
 import { RUANG, castleArt, castleHeight, castleRoomBounds, gambarKarakter } from "./tema.js";
 
 export default function Game({ companion, level, karakter, adaLanjut, selesai }) {
+  // keadaan level menyimpan daftar soal dan indeks yang sedang ditampilkan
   const [intro, setIntro] = useState(true);
   const [soal, setSoal] = useState(null);
   const [no, setNo] = useState(0);
+  // masukan siswa dipisahkan dari hasil pemeriksaan dan waktu yang ditampilkan
   const [susunan, setSusunan] = useState([]);
   const [isian, setIsian] = useState("");
   const [status, setStatus] = useState(null); // keadaan soal dari server
   const [hasil, setHasil] = useState(null);
   const [detik, setDetik] = useState(0);
   const [error, setError] = useState("");
+  // keadaan tambahan mengatur survei wajib pengiriman jawaban dan pemindahan kartu
   const [survey, setSurvey] = useState(null);
   const [sibuk, setSibuk] = useState(false);
   const [drop, setDrop] = useState(null);
@@ -26,35 +30,42 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   const baruDigeser = useRef(false);
   const progresSebelumnya = useRef(null);
 
+  // mengosongkan keadaan soal sebelumnya sebelum membuka soal lain
   const reset = () => { setSusunan([]); setIsian(""); setStatus(null); setHasil(null); setDetik(0); setError(""); setSeret(null); setDrop(null); awal.current = null; };
 
   useEffect(() => {
+    // mengambil bank soal level lalu memilih soal pertama yang belum selesai
     window.scrollTo(0, 0);
     setSoal(null); reset();
     api(`/levels/${level}/questions`).then((d) => {
       setSoal(d.questions);
       setSurvey(d.survey ?? null);
+      // jika semua soal selesai tampilkan soal pertama agar daftar dapat ditinjau lagi
       const i = d.questions.findIndex((q) => !q.selesai);
       setNo(i < 0 ? 0 : i);
     }).catch((e) => setError(e.message));
   }, [level]);
 
   useEffect(() => {
+    // hapus tanda penempatan setelah efek visual selesai
     if (!drop) return;
     const timeout = setTimeout(() => setDrop(null), 550);
     return () => clearTimeout(timeout);
   }, [drop]);
 
   const q = soal?.[no];
+  // mengelompokkan posisi soal menjadi tahap berisi paling banyak dua soal
   const totalTahap = soal ? Math.ceil(soal.length / 2) : 5;
   const tahap = Math.min(Math.floor(no / 2) + 1, totalTahap);
   const giliran = (no % 2) + 1;
   const soalTahap = soal ? Math.min(2, soal.length - (tahap - 1) * 2) : 2;
+  // dua soal terakhir menggunakan adegan tantangan goblin
   const awalBabakGoblin = Math.max(0, (soal?.length ?? 10) - 2);
   const babakGoblin = no >= awalBabakGoblin;
   const posisi = 12 + (tahap - 1) * (60 / Math.max(1, totalTahap - 1));
 
   useEffect(() => {
+    // bandingkan tahap dari tampilan sebelumnya agar bunyi hanya diputar saat berpindah tahap pada level yang sama
     const sekarang = { level, tahap, adaSoal: Boolean(soal) };
     const dulu = progresSebelumnya.current;
     if (dulu?.adaSoal && sekarang.adaSoal && dulu.level === level && dulu.tahap !== tahap) {
@@ -63,12 +74,14 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     progresSebelumnya.current = sekarang;
   }, [level, tahap, status?.selesai, babakGoblin, no, soal]);
 
-  // Waktu soal mulai dihitung begitu soal terbuka.
+  // memulai waktu dari catatan server ketika soal dibuka
   useEffect(() => {
+    // tunda permintaan mulai selama sambutan atau survei wajib masih menahan soal
     if (!q || intro || (survey && !status?.selesai)) return undefined;
     let aktif = true;
     api(`/questions/${q.id}/start`, "POST", {}).then((r) => {
       if (!aktif) return;
+      // pulihkan isi soal dan susunan dari percobaan yang dibuka kembali
       if (r.question) setSoal((items) => items.map((item) => item.id === q.id ? r.question : item));
       setStatus(r); setDetik(r.detik);
       if (r.tersusun) setSusunan(r.susunan);
@@ -77,20 +90,24 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       if (e.survey) setSurvey(e.survey);
       else setError(e.message);
     });
+    // abaikan respons lama setelah soal atau keadaan pembuka berubah
     return () => { aktif = false; };
   }, [q?.id, intro, Boolean(survey && !status?.selesai)]);
 
   useEffect(() => {
+    // memperbarui tampilan detik selama soal masih aktif
     if (!status || status.selesai) return undefined;
     const t = setInterval(() => setDetik((d) => d + 1), 1000);
     return () => clearInterval(t);
   }, [status?.selesai, Boolean(status)]);
 
+  // arahkan fokus ke judul soal ketika keadaan dari server sudah tersedia
   const questionReady = Boolean(status);
   useEffect(() => {
     if (questionReady) document.querySelector(".question-heading")?.focus();
   }, [questionReady, q?.id]);
 
+  // memperbarui kewajiban survei dan mengembalikan fokus ke tombol lanjutan bila tersedia
   function surveySaved(next) {
     setSurvey(next.required);
     if (!next.required && status?.selesai) {
@@ -98,6 +115,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     }
   }
 
+  // tampilkan survei sendiri jika soal belum selesai atau sisipkan survei pada hasil soal yang baru selesai
   const surveyCard = survey && <StudentSurvey key={survey.id} survey={survey} companion={companion} onSubmit={surveySaved} />;
   if (survey && !status?.selesai) return <main className="game">{surveyCard}</main>;
 
@@ -105,16 +123,18 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     return <main className="game"><Companion pet={companion} /><p role="alert">{error || "Memuat soal..."}</p><button onClick={() => selesai()}>Kembali ke peta</button></main>;
   }
   const terakhir = no === soal.length - 1;
+  // cari soal lain yang tersisa untuk menentukan langkah setelah jawaban benar
   const belum = soal.findIndex((s, i) => i !== no && !s.selesai);
   const room = castleRoomBounds(level);
   const hint = status?.tersusun ? "Baca kalimatnya lagi. Apa yang harus diisi?" :
     "Cari bagian awal cerita. Cocokkan angkanya dengan misi.";
 
-  // susunan selalu sepanjang jumlah slot; null = kosong
+  // menjaga panjang susunan sesuai jumlah slot dan memakai nilai kosong untuk slot yang belum terisi
   const isiSlot = Array.from({ length: q.slot }, (_, k) => susunan[k] ?? null);
+  // aktifkan pemeriksaan susunan hanya saat semua slot terisi
   const lengkap = isiSlot.every((c) => c !== null);
 
-  // Pindahkan kartu ke slot tujuan (null = kembali ke tumpukan). Antar-slot saling bertukar.
+  // memindahkan kartu ke slot atau ke tumpukan dan menukar kartu bila kedua slot terisi
   function pindah(kartu, ke) {
     const from = isiSlot.indexOf(kartu);
     if ((from < 0 ? null : from) !== ke) {
@@ -124,6 +144,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     setSusunan((lama) => {
       const s = Array.from({ length: q.slot }, (_, k) => lama[k] ?? null);
       const dari = s.indexOf(kartu);
+      // isi slot asal dengan kartu dari tujuan atau kosongkan bila kartu dikembalikan
       if (dari >= 0) s[dari] = ke === null ? null : s[ke];
       if (ke !== null) s[ke] = kartu;
       return s;
@@ -131,7 +152,8 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     setError("");
   }
 
-  // Seret dengan pointer events supaya jalan untuk mouse maupun layar sentuh.
+  // menangani seret melalui peristiwa penunjuk agar berfungsi pada tetikus dan layar sentuh
+  // cari slot atau tumpukan pada posisi penunjuk di layar
   const target = (x, y) => document.elementFromPoint(x, y)?.closest("[data-slot], [data-tumpukan]");
   const seretKartu = (kartu) => ({
     onPointerDown: (e) => {
@@ -142,8 +164,10 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     },
     onPointerMove: (e) => {
       const a = awal.current;
+      // bedakan gerakan geser dari klik dengan ambang perpindahan delapan piksel
       if (!a || (!a.geser && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 8)) return;
       a.geser = true;
+      // gulir halaman dekat tepi layar agar slot di luar layar tetap dapat dijangkau
       if (e.clientY < 70) window.scrollBy(0, -14);
       if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
       const t = target(e.clientX, e.clientY);
@@ -160,25 +184,29 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     },
     onPointerCancel: () => { awal.current = null; setSeret(null); },
   });
-  // Klik / tombol Enter tetap bisa dipakai sebagai cadangan.
+  // mendukung klik dan tombol enter sebagai cara lain untuk memindahkan kartu
   const klik = (aksi) => (e) => {
     if (baruDigeser.current && e.detail > 0) { baruDigeser.current = false; return; }
     aksi(e);
   };
 
+  // mengirim susunan atau jawaban sesuai tahap lalu memperbarui hasil dan memutar bunyi tanggapan
   async function periksa(e) {
     e?.preventDefault();
     if (sibuk) return;
+    // periksa kelengkapan masukan sesuai tahap sebelum meminta penilaian server
     if (!status.tersusun && !lengkap) return setError("Isi semua kotak dulu.");
     if (status.tersusun && !isian.trim()) return setError(q.pilihan ? "Pilih jawabanmu dulu." : "Isi jawabanmu dulu.");
     setSibuk(true); setError("");
     try {
       const r = await api(`/questions/${q.id}/answer`, "POST", status.tersusun ? { isian } : { susunan: isiSlot });
+      // gunakan respons server untuk memilih bunyi dan memperbarui tampilan percobaan
       setHasil(r);
       if (!r.benar) playCue("retry");
       else if (!status.tersusun) playCue("arranged");
       else playCue(belum < 0 ? "complete" : "correct");
       setStatus((s) => ({ ...s, tersusun: r.tersusun, selesai: r.selesai, salah: r.salah, hasil: r.hasil }));
+      // tampilkan survei yang dipicu oleh penyelesaian dan tandai soal selesai di daftar lokal
       if (r.survey) setSurvey(r.survey);
       if (r.selesai) setSoal((s) => s.map((x) => (x.id === q.id ? { ...x, selesai: true } : x)));
     } catch (err) {
@@ -187,6 +215,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
     }
     setSibuk(false);
   }
+  // pindah ke soal lain dan mulai tampilan dari atas dengan keadaan soal yang bersih
   const ke = (i) => { window.scrollTo(0,0); reset(); setNo(i); };
 
   return (
@@ -209,6 +238,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
         {babakGoblin && !(terakhir && status?.selesai) && <img className="goblin" src="/img/goblin.png" alt="Goblin penjaga" />}
       </div>
 
+      {/* sambutan memungkinkan siswa membaca misi sebelum waktu soal berjalan */}
       {intro && <section className="kartu welcome">
         <Companion pet={companion} happy hint="Ketuk aku saat bermain untuk mendapat petunjuk."/>
         <div><h2>Selamat datang di {RUANG[level-1][0]}!</h2>
@@ -218,6 +248,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
       </section>}
       {!intro && !status && <p role="status">{error || (babakGoblin ? "Goblin menghadang..." : "Membuka soal...")}</p>}
 
+      {/* soal tampil setelah server menyiapkan keadaan percobaan */}
       {status && (
         <section className="kartu">
           <div className="baris">
@@ -259,6 +290,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                   {seret && createPortal(<div className="bayangan" style={{ left: seret.x, top: seret.y }}>{q.cards[seret.kartu]}</div>, document.body)}
                 </>
               )}
+              {/* jawaban akhir baru bisa diberikan setelah susunan kartu benar */}
               {status.tersusun && !status.selesai && (
                 <form className="answer-form" onSubmit={periksa}>
                   {q.pilihan ? (
@@ -287,6 +319,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
                 setHasil(null);
               }}>Coba lagi</button>
             </div>)}
+          {/* hasil akhir menampilkan poin dan mengarahkan siswa ke survei atau langkah berikutnya */}
           {status.selesai && (
             <>
               {belum < 0 && (terakhir || hasil?.poin > 0) &&
@@ -313,6 +346,7 @@ export default function Game({ companion, level, karakter, adaLanjut, selesai })
   );
 }
 
+// siapkan posisi dan jeda partikel untuk animasi keberhasilan
 const confetti = Array.from({ length: 18 }, (_, i) => ({
   "--piece-x": `${((i * 61) % 230) - 115}px`,
   "--piece-y": `${-24 - (i * 29) % 90}px`,
@@ -320,6 +354,7 @@ const confetti = Array.from({ length: 18 }, (_, i) => ({
   backgroundColor: ["#d45c63", "#dc9d24", "#509875"][i % 3],
 }));
 
+// menampilkan umpan balik visual saat soal atau level berhasil diselesaikan
 function SuccessPop({ solved, levelComplete, points }) {
   return createPortal(<div className={`success-pop${solved ? " solved" : ""}`} aria-hidden="true">
     <i className="success-spark" />
@@ -334,7 +369,9 @@ function SuccessPop({ solved, levelComplete, points }) {
   </div>, document.body);
 }
 
+// menampilkan panel perayaan akhir level beserta hadiah yang diperoleh
 function Celebration({level, pet, earned}) {
+  // muat ringkasan level terbaru untuk menampilkan hadiah setelah penyelesaian
   const [room, setRoom] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);

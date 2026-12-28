@@ -1,3 +1,4 @@
+// membaca dan memvalidasi pengaturan server dari variabel lingkungan
 import { randomBytes } from "node:crypto";
 
 export function readConfig(env = process.env) {

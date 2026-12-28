@@ -1,3 +1,4 @@
+// menampilkan ringkasan pilihan survei kelas dalam diagram lingkaran dan daftar persentase
 import "./survey.css";
 
 const colors = ["#7046ad", "#bc527c", "#c37520", "#32805e", "#327eab", "#59629a"];
@@ -13,6 +14,7 @@ function SurveyResult({ survey }) {
     color: colors[index],
   }));
   let responses = 0;
+  // mengubah jumlah suara menjadi rentang sudut untuk setiap bagian diagram
   const slices = total ? options.filter(({ count }) => count > 0).map(({ count, color }) => {
     const start = responses / total;
     responses += count;

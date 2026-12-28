@@ -1,4 +1,5 @@
--- Install this RPC after supabase.sql and before running the class-scoped question bank upgrade.
+-- pasang fungsi ini setelah skema utama dan sebelum menjalankan perintah pembaruan soal
+-- membandingkan soal kelas dengan versi bawaan lalu melaporkan perubahan atau menerapkannya sesuai mode
 create or replace function public.upgrade_question_bank(class_name text, revisions jsonb, apply_changes boolean)
 returns jsonb language plpgsql set search_path = '' as $$
 declare

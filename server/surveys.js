@@ -1,3 +1,4 @@
+// menentukan survei yang tersedia dan kapan jawaban survei diperlukan untuk melanjutkan permainan
 import { Err } from "./request.js";
 
 const enjoyment = ["Sama sekali tidak seru", "Kurang seru", "Biasa saja", "Seru", "Seru sekali"];
@@ -19,6 +20,7 @@ const questions = {
 };
 const milestonePattern = /^[1-9]\d*$/;
 
+// mengambil isi pertanyaan dan pilihan untuk identitas survei tertentu
 export function surveyQuestion(id) {
   const checkpoint = milestonePattern.test(id) ? Number(id) : null;
   const entry = Object.hasOwn(questions, id) ? questions[id]
@@ -29,30 +31,36 @@ export function surveyQuestion(id) {
   return { id, question, options };
 }
 
+// menentukan survei wajib dan survei yang masih bisa dijawab lebih awal
 export function surveyStatus(state) {
   const { solved = 0, surveyBase = 0, surveyAnswers = {}, levels } = state;
   const hasFinalLevel = levels.some((level) => level.level === 5);
+  // anggap petualangan tuntas jika level lima tersedia dan semua soal aktif selesai
   const complete = hasFinalLevel && levels.every((level) => level.done === level.total);
   const newest = solved >= 5 && solved % 5 === 0 ? String(solved) : null;
   const covered = surveyAnswers.final?.milestone;
   const pending = [];
+  // periksa tonggak setiap lima soal setelah titik awal progres survei siswa
   for (let milestone = (Math.floor(surveyBase / 5) + 1) * 5; milestone <= solved; milestone += 5) {
     const id = String(milestone);
     if (id === covered || (complete && id === newest)) continue;
     if (!Object.hasOwn(surveyAnswers, id)) pending.push(id);
   }
   const finalAnswered = Object.hasOwn(surveyAnswers, "final");
-  // A single final response covers the round-number checkpoint and the ending.
+  // memakai satu jawaban akhir untuk memenuhi tonggak jumlah soal dan survei penutup bila waktunya bertepatan
   if (complete && solved > surveyBase && !finalAnswered && (!newest || !Object.hasOwn(surveyAnswers, newest))) {
     pending.push("final");
   }
+  // ambil survei tertunda pertama sebagai survei wajib dan hitung survei awal secara terpisah
   const required = pending.length ? surveyQuestion(pending[0]) : null;
   const early = solved < 5 && !Object.hasOwn(surveyAnswers, "early") ? surveyQuestion("early") : null;
+  // perkirakan tonggak mendatang dari jumlah soal aktif yang masih bisa diselesaikan
   const projectedSolved = levels.reduce((total, level) => total + level.total - level.done, solved);
   const upcoming = pending.slice(1);
   for (let milestone = (Math.floor(Math.max(solved, surveyBase) / 5) + 1) * 5;
     milestone <= projectedSolved; milestone += 5) {
     const id = String(milestone);
+    // sisakan tonggak terakhir untuk survei penutup ketika level lima tersedia
     if (hasFinalLevel && milestone === projectedSolved) continue;
     if (id !== covered && !Object.hasOwn(surveyAnswers, id)) upcoming.push(id);
   }
@@ -64,6 +72,7 @@ export function surveyStatus(state) {
   };
 }
 
+// menahan pembukaan atau pengerjaan soal jika ada survei wajib yang belum terjawab
 export function checkSurvey(state) {
   const { required } = surveyStatus(state);
   if (required) {

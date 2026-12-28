@@ -1,5 +1,7 @@
+// membangun bank pecahan versi sebelumnya untuk mengenali soal bawaan yang masih dapat diperbarui
 const levels = [[], [], [], [], []];
 
+// membentuk data soal dengan kartu dan pilihan susunan yang diterima
 function add(level, topik, model, cards, jawaban, slots = [[0, 2, 4], [0, 3, 4]], aliases = []) {
   const nomor = levels[level - 1].length + 1;
   levels[level - 1].push({
@@ -8,6 +10,7 @@ function add(level, topik, model, cards, jawaban, slots = [[0, 2, 4], [0, 3, 4]]
   });
 }
 
+// menggabungkan bagian cerita menjadi satu soal dengan kartu pengecoh
 function story(level, topic, model, setup, first, second, distractor, ending, answer, aliases) {
   add(level, topic, model, [setup, distractor, first, second, ending], answer, undefined, aliases);
 }
@@ -23,6 +26,7 @@ for (const [item, a, b, subtract] of [
     `Hitung ${a} ${subtract ? "+" : "−"} ${b}.`, `Sekarang ada __ ${item}.`, result);
 }
 
+// membuat variasi soal tentang kelompok benda
 function groups(level, item, group, count, size) {
   const total = count * size;
   const objects = level === 1 ? ` ${Array(count).fill("[" + Array(size).fill("●").join(" ") + "]").join(" ")}` : "";
@@ -33,6 +37,7 @@ function groups(level, item, group, count, size) {
     `Hitung ${count} + ${size}.`, `Semuanya ada __ ${item}.`, total);
 }
 
+// membuat variasi soal tentang pembagian benda
 function sharing(level, item, count, size) {
   const total = count * size;
   const objects = level === 1 ? ` ${Array(total).fill("●").join(" ")}` : "";
@@ -59,6 +64,7 @@ sharing(2, "manik", 6, 8);
 sharing(2, "kartu", 7, 9);
 sharing(2, "stiker", 9, 10);
 
+// menyiapkan tampilan bagian pecahan
 function bar(n, d) {
   return "■".repeat(n) + "□".repeat(d - n);
 }
@@ -72,6 +78,7 @@ for (const [item, d] of [["roti", 2], ["kue", 4]]) {
     `Bagian satu anak adalah __ dari satu ${item}.`, `1/${d}`);
 }
 
+// membangun soal perbandingan pecahan
 function comparison(level, item, n, d, m, e) {
   const sameDenominator = d === e;
   const larger = (n * e > m * d) ? "A" : "B";
@@ -137,7 +144,7 @@ for (const [item, d, n, factor, contrast] of [
   ], a > contrast ? "A" : "B", [[0, 2, 3, 5], [0, 2, 4, 5]]);
 }
 
-// Shift the tray so correct cards do not always occupy the same positions.
+// menggeser urutan kartu agar solusi tidak selalu berada pada posisi yang sama
 export function buatSoal() {
   return levels.flat().map((q) => {
     const shift = (q.nomor + q.level) % q.cards.length;

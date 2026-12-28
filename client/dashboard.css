@@ -1,3 +1,4 @@
+/* menerapkan tema perpustakaan piksel pada halaman masuk permainan dan dasbor kedua peran */
 .dasbor.beranda-piksel { background: #f7f2e4; color: #392817; display: grid; grid-template-columns: 208px minmax(0,1fr); align-content: stretch; }
 .beranda-piksel .sisi { background: #291b13; border-right: 4px solid #1d140f; padding: 22px 14px; gap: 5px; }
 .beranda-piksel .papan { color: #fff1c9; background: transparent; border: 0; border-bottom: 2px solid #795738; border-radius: 0; padding-bottom: 20px; }
@@ -9,6 +10,7 @@
 .beranda-piksel h1,.beranda-piksel h2 { color: #4a2c16; }
 .beranda-piksel h1 { font-size: clamp(24px,3vw,38px); overflow-wrap: anywhere; }
 .beranda-piksel .konten { padding: 22px 0; max-width: none; }
+/* menyusun misi teman ringkasan progres dan pintasan pada beranda siswa */
 .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .home-quest,.home-links { grid-column: 1/-1; }
 .home-quest { background: #6b4226; color: #fff4cf; border: 4px solid #432918; box-shadow: 0 4px #c0b79d; padding: clamp(20px,3vw,38px); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -20,6 +22,7 @@
 .home-pets { border-image: url('/img/dashboard/kenney/parchment.png') 8 fill / 16px; border-width: 12px; }
 .home-grid h2 { margin: 0; }
 .home-pets p { margin: 5px 0 14px; color: #513b29; }
+/* samakan susunan kolom untuk pilihan teman angka progres dan pintasan */
 .pet-choices,.home-progress dl,.home-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .pet-choices button { min-width: 0; display: grid; justify-items: center; gap: 3px; padding: 5px 0; background: #ffedc9; border: 2px solid #ad824f; border-radius: 0; color: #403325; }
 .pet-choices button[aria-pressed=true] { background: #ffd88c; border-color: #6b4226; }
@@ -36,6 +39,7 @@
 .home-links .ikon-menu { color: #8a5a32; }
 .home-links button span { margin-left: auto; }
 .beranda-piksel :focus-visible { outline: 3px solid #8a4613; outline-offset: 2px; }
+/* susun ulang beranda menjadi satu kolom pada layar yang lebih sempit */
 @media (max-width:1000px) { .home-grid { grid-template-columns: 1fr; } }
 @media (max-width:740px) {
  .dasbor.beranda-piksel { display: block; }
@@ -44,6 +48,7 @@
  .beranda-piksel .sisi .papan,.beranda-piksel .sisi .tips { display: none; }
  .beranda-piksel .banner .info { font-size: 12px; }
  .beranda-piksel .info img { width: 38px; height: 44px; }
+ /* menyusun misi teman ringkasan progres dan pintasan pada beranda siswa */
  .home-grid { gap: 14px; }
  .home-links { grid-template-columns: 1fr; }
  .home-pets { padding: 10px; }
@@ -53,6 +58,7 @@
 
 .home-quest { position: relative; overflow: hidden; padding: 0; gap: 0; border-radius: 18px; background: #65412e; align-items: stretch; }
 .home-quest > div:first-child { flex: 1; padding: clamp(18px,3vw,34px); }
+/* menempatkan ilustrasi perpustakaan dan teman pada kartu misi */
 .reading-room { position: relative; width: 42%; background: #af7248 url('/img/dashboard/reading-room.png') center / cover no-repeat; image-rendering: pixelated; }
 .reading-room .pet-sprite { position: absolute; bottom: 9%; right: 24%; }
 .quest-progress { display: block; width: min(100%,220px); height: 12px; margin-top: 16px; accent-color: #ffc857; }
@@ -67,11 +73,12 @@
 .home-links button { background: #fff8e9; border: 2px solid #d4bb96; border-bottom-width: 4px; border-radius: 12px; }
 @media (max-width:600px) {
  .home-quest { flex-direction: column-reverse; }
+ /* menempatkan ilustrasi perpustakaan dan teman pada kartu misi */
  .reading-room { width: 100%; height: 128px; background-size: auto 100%; background-color: #895238; }
  .reading-room .pet-sprite { right: calc(50% - 64px); }
 }
 
-/* Warm parchment surfaces shared by the signed-in student pages. */
+/* menerapkan warna perkamen yang dipakai bersama oleh halaman siswa setelah masuk */
 .pet-sprite { display: inline-block; flex-shrink: 0; }
 .pet-happy { animation-duration: .8s; animation-iteration-count: 1; }
 .home-pets .switch-balance { margin: 14px 0 0; font-size: .9rem; }
@@ -97,6 +104,7 @@ body:has(.game) { background: #f7f2e4; }
 .game h1 { color: #59381f; }
 .game .permata { background: #f3bd4f; outline: 2px solid #93611f; box-shadow: none; }
 .game .kartu { line-height: 1.45; }
+/* terapkan warna dan bingkai formulir yang mengikuti tema perpustakaan */
 .login-page .auth { background: #fff3db; color: #452d1c; border: 3px solid #805632; }
 .login-page .auth h2 { color: #51331d; }
 .login-page .isian { background: #fffaf0; border: 2px solid #ac865f; border-radius: 10px; }
@@ -115,6 +123,7 @@ body:has(.game) { background: #f7f2e4; }
 .home-pets .switch-confirm { padding: 12px; background: #f1dfbd; border: 2px solid #a8743f; }
 .home-pets .switch-confirm p { margin-bottom: 10px; }
 .game .hero { will-change: left; }
+/* menandai tahap yang aktif dan tahap yang sudah tuntas */
 .game-stages { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .game-stages li { min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; text-align: center; color: #684a32; background: #ecdfc6; border: 2px solid #c4a77f; }
 .game-stages li > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #d5c1a0; font-weight: 800; }
@@ -123,6 +132,7 @@ body:has(.game) { background: #f7f2e4; }
 .game-stages li.aktif > span { color: #432918; background: #ffc857; }
 .game-stages li.tuntas { background: #eed9a8; border-color: #a8743f; }
 .game-stages li.tuntas > span { color: #fff3d9; background: #6b4226; }
+/* redupkan penanda permata pada bagian lintasan yang sudah dilewati */
 .game .permata.dilewati { opacity: .55; }
 @media (prefers-reduced-motion:no-preference) {
  .game .hero { animation: hero-idle .65s steps(2,end) infinite alternate; }
@@ -135,13 +145,14 @@ body:has(.game) { background: #f7f2e4; }
  .beranda-piksel .konten { min-width: 0; }
  .beranda-piksel .kartu:has(table) { overflow-x: auto; }
  .game { padding: 12px; }
+ /* menandai tahap yang aktif dan tahap yang sudah tuntas */
  .game-stages { gap: 4px; }
  .game-stages li { padding: 6px 2px; }
  .game-stages li b { font-size: 12px; }
  .game-stages li small { font-size: 9px; }
 }
 
-/* Ruang Guru */
+/* menata tabel siswa dan formulir bank soal di ruang guru */
 .ruang-guru .sisi button { width: 100%; }
 .ruang-guru .sisi button[aria-current=page] { color: #2a1608; }
 .ruang-guru .status-guru { margin: 0; padding: 12px 16px; background: #f2dfbb; border-radius: 8px; }
@@ -150,6 +161,7 @@ body:has(.game) { background: #f7f2e4; }
 .ruang-guru tbody tr:nth-child(even) { background: #fae8c8; }
 .ruang-guru td ol { min-width: 160px; margin: 0; padding-left: 20px; }
 .ruang-guru .editor-soal { gap: 18px; }
+/* menampilkan urutan langkah editor dan menonjolkan tahap yang sedang diisi */
 .langkah-soal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style-position: inside; }
 .langkah-soal li { padding: 8px 10px; background: #f3e1bc; border: 1px solid #cbb18a; border-radius: 8px; font-size: 14px; }
 .langkah-soal [aria-current=step] { font-weight: 800; background: #ffd88c; border-color: #9b5e29; }
@@ -163,6 +175,7 @@ body:has(.game) { background: #f7f2e4; }
 .susunan-editor button { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
 .susunan-editor button[aria-pressed=true] { background: #ffd88c; border-color: #7e4c23; }
 .susunan-editor ol { margin-bottom: 0; overflow-wrap: anywhere; }
+/* bedakan panel pratinjau dari area pengisian editor */
 .editor-preview { background: #e7cda5; overflow-wrap: anywhere; }
 .editor-preview .slot { min-height: 44px; padding: 8px 16px; }
 .editor-preview .soal { display: inline-block; padding: 8px 12px; border-radius: 8px; }

@@ -1,3 +1,4 @@
+// membungkus permintaan ke server dan mengubah respons gagal menjadi galat yang bisa ditampilkan antarmuka
 export async function api(path, method = "GET", body) {
   let res;
   try {

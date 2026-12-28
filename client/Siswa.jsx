@@ -1,3 +1,4 @@
+// mengatur navigasi dan data dasbor siswa serta menghubungkan permainan dengan peta dan halaman pendukung
 import Castle from "./Castle.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
@@ -27,6 +28,7 @@ function LibraryIcon({ name }) {
   return <i className={"library-icon " + name} aria-hidden="true"/>;
 }
 
+// menyajikan navigasi dasbor termasuk menu tambahan untuk layar sempit
 function Sidebar({ page, buka, logout }) {
   const [more, setMore] = useState(!primary.includes(page));
   const toggle = useRef(null);
@@ -60,6 +62,7 @@ function Sidebar({ page, buka, logout }) {
 
 export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   const [tour, setTour] = useState(() => showOnboarding ? 0 : null);
+  // simpan halaman aktif ringkasan progres dan keadaan papan peringkat pada dasbor
   const [page, setPage] = useState("beranda");
   const [levels, setLevels] = useState([]);
   const [survey, setSurvey] = useState(null);
@@ -70,6 +73,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   const [main, setMain] = useState(null);
   const [error, setError] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+  // pisahkan teman yang tersimpan dari pilihan yang masih menunggu konfirmasi
   const [petState, setPetState] = useState(() => companionState(user));
   const [pendingPet, setPendingPet] = useState(null);
   const [savingPet, setSavingPet] = useState(false);
@@ -78,16 +82,20 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   const refresh = useRef(0);
 
   useEffect(() => {
+    // pasang pendengar tombol escape hanya selama konfirmasi keluar tampil
     if (!konfirmasiKeluar) return;
     const tutupDenganEscape = (e) => { if (e.key === "Escape") setKonfirmasiKeluar(false); };
     window.addEventListener("keydown", tutupDenganEscape);
     return () => window.removeEventListener("keydown", tutupDenganEscape);
   }, [konfirmasiKeluar]);
 
+  // memuat ulang level dan informasi teman serta membatalkan hasil permintaan yang sudah usang
   const muat = useCallback(() => {
     const request = ++refresh.current;
+    // minta ringkasan level dan papan peringkat secara bersamaan agar tampilan siap dalam satu pembaruan
     Promise.all([api("/levels"), api(`/leaderboard?page=${rankingPage}`)])
       .then(([a, b]) => {
+        // abaikan respons jika pemuatan baru sudah dimulai
         if (request !== refresh.current) return;
         setPetState(a.companion); setLevels(a.levels); setSurvey(a.survey); setRanking(b.ranking); setSaya(b.me); setRankingMore(b.more); setError("");
       })
@@ -97,6 +105,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
   }, [rankingPage]);
   useEffect(muat, [muat]);
 
+  // menutup tur dan dapat mengembalikan fokus ke tombol pembukanya
   function closeTour(restoreFocus = true) {
     if (tour === null) return;
     setTour(null);
@@ -104,12 +113,14 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
       const selector = tourSteps[tour].target;
       requestAnimationFrame(() => {
         const target = document.querySelector(selector);
+        // pilih tombol dalam area yang disorot atau kembali ke tombol navigasi aktif
         const control = target?.matches("button") ? target : target?.querySelector("button:not(:disabled)");
         (control ?? document.querySelector(".navigasi-siswa[aria-current]"))?.focus();
       });
     }
   }
 
+  // membuka halaman sasaran untuk langkah panduan berikutnya
   function advanceTour() {
     if (tour === tourSteps.length - 1) return closeTour();
     window.scrollTo(0, 0);
@@ -117,12 +128,15 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
     setPage(tourSteps[tour + 1].page);
   }
 
+  // menetapkan level yang akan dimainkan setelah siswa memilih ruang
   function startLevel(level) {
+    // arahkan siswa ke survei wajib sebelum membuka permainan
     if (survey?.required) return buka("survei");
     closeTour(false);
     setMain(level);
   }
 
+  // berpindah halaman dasbor dan mengembalikan gulir ke bagian atas
   function buka(halaman) {
     closeTour(false);
     window.scrollTo(0, 0);
@@ -130,6 +144,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
     muat();
   }
 
+  // menyimpan pilihan teman dengan nomor revisi agar perubahan lama tidak menimpa pilihan terbaru
   async function savePet(pet) {
     setSavingPet(true);
     setPetError("");
@@ -148,15 +163,18 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
     }
   }
 
+  // tampilkan permainan sebagai layar tersendiri dan muat ulang dasbor ketika selesai
   if (main) {
     return <Game key={main} companion={companion} level={main} karakter={user.karakter} adaLanjut={levels.some((l) => l.level === main + 1)}
       selesai={(lanjut) => { muat(); setMain(lanjut || null); if (!lanjut) setPage("peta"); }} />;
   }
 
+  // menyiapkan angka ringkasan dari papan peringkat atau data level yang tersedia
   const skor = saya?.skor ?? levels.reduce((n, l) => n + l.skor, 0);
   const tuntas = levels.filter((l) => l.done === l.total).length;
   const soalSelesai = levels.reduce((n, l) => n + l.done, 0);
   const totalSoal = levels.reduce((n, l) => n + l.total, 0);
+  // sarankan level terbuka pertama yang belum selesai
   const berikut = levels.find((l) => l.terbuka && l.done < l.total) || levels[0];
   const bintang = levels.reduce((n, l) => n + l.bintang, 0);
   const rata = saya ? saya.rata.toFixed(1) : "0";
@@ -180,6 +198,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
           {tour !== null && <StudentTour key={tour} step={tour} pet={companion} next={advanceTour} close={closeTour} />}
           {error && <p className="error" role="alert">{error}</p>}
 
+          {/* beranda merangkum misi berikutnya pilihan teman dan kemajuan siswa */}
           {page === "beranda" && (
             <div className="home-grid">
               {berikut && (
@@ -234,6 +253,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
 
           {page === "biodata" && <Biodata user={user} setUser={setUser} />}
 
+          {/* ringkasan menampilkan progres tiap level dan pencapaian keseluruhan */}
           {page === "ringkasan" && (
             <section className="kartu">
               <div className="angka">
@@ -249,6 +269,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             </section>
           )}
 
+          {/* daftar misi menampilkan tujuan dan status penyelesaian tiap ruangan */}
           {page === "misi" && (
             <section className="kartu">
               {[["Selesaikan 10 soal pertama", saya?.selesai ?? soalSelesai, 10], ["Selesaikan 20 soal", saya?.selesai ?? soalSelesai, 20], ["Tuntaskan 3 level", tuntas, 3],
@@ -261,6 +282,7 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             </section>
           )}
 
+          {/* lemari dan koleksi menampilkan aksesori serta pencapaian perjalanan */}
           {page === "koleksi" && <Wardrobe pet={companion} levels={levels} />}
           {page === "koleksi" && (
             <section className="kartu koleksi">
@@ -272,17 +294,21 @@ export default function Siswa({ user, setUser, keluar, showOnboarding }) {
             </section>
           )}
 
+          {/* papan peringkat membandingkan hasil siswa dalam kelas */}
           {page === "skor" && <>
             <Podium ranking={ranking} firstPage={rankingPage === 1} />
             <Pagination page={rankingPage} more={rankingMore} change={setRankingPage} />
           </>}
 
+          {/* peta menyediakan pintu masuk ke ruangan yang tersedia */}
           {page === "peta" && (
             <Castle levels={levels} pet={companion} start={startLevel} touring={tour !== null} />
           )}
 
+          {/* halaman survei menyediakan akses ke pertanyaan yang belum dijawab */}
           {page === "survei" && <StudentSurveyPage status={survey} error={error} companion={companion}
             onSubmit={(next) => { ++refresh.current; setSurvey(next); }} />}
+          {/* catatan menggabungkan panduan latihan dan tombol untuk membuka tur */}
           {page === "catatan" && <Tutorial karakter={user.karakter} />}
           {page === "catatan" && (
             <section className="kartu">
@@ -320,9 +346,11 @@ const KARTU_LATIHAN = [
   "Hitung 4 + 4 + 4.",
   "Hitung 3 × 4.",
 ];
+// siapkan dua susunan yang dapat diterima pada contoh di halaman catatan
 const URUTAN_LATIHAN = [[1, 3, 2], [1, 4, 2]];
 const PILIHAN_LATIHAN = ["7", "12", "16"];
 
+// menampilkan langkah bermain dan menyertakan latihan contoh
 function Tutorial({ karakter }) {
   const [latihan, setLatihan] = useState(false);
   return (
@@ -353,6 +381,7 @@ function Tutorial({ karakter }) {
   );
 }
 
+// memberi kesempatan mencoba susunan kartu dan jawaban langsung di catatan
 function LatihanKelompok() {
   const [susunan, setSusunan] = useState([]);
   const [tahap, setTahap] = useState("susun");
@@ -364,6 +393,7 @@ function LatihanKelompok() {
     setPesan("");
   }
 
+  // nilai susunan latihan dari urutan contoh di komponen
   function periksaSusunan() {
     if (!URUTAN_LATIHAN.some((urutan) => urutan.every((kartu, i) => susunan[i] === kartu))) {
       setPesan("Coba lagi. Mulai dari cerita tiga kotak pensil.");
@@ -373,6 +403,7 @@ function LatihanKelompok() {
     setPesan("Susunan tepat! Berapa jumlah pensilnya?");
   }
 
+  // cocokkan jawaban contoh dan tampilkan tanggapan tanpa mencatat progres permainan
   function periksaJawaban(e) {
     e.preventDefault();
     if (!isian) {
@@ -438,6 +469,7 @@ export function Ikon({ nama }) {
   </svg>;
 }
 
+// menampilkan profil siswa dan menyimpan perubahan melalui api
 function Biodata({ user, setUser }) {
   const [f, setF] = useState(user);
   const [pesan, setPesan] = useState("");
@@ -454,7 +486,7 @@ function Biodata({ user, setUser }) {
   return (
     <form className="kartu" onSubmit={simpan}>
       <div className="grid">
-        {input("nama", "Nama")}{input("username", "NIS", false)}{input("kelas", "Kelas", false)}
+        {input("nama", "Nama")}{input("kelas", "Kelas", false)}
         {input("hobi", "Hobi")}{input("cita", "Cita-cita")}{input("pelajaran", "Pelajaran favorit")}
       </div>
       <b>Pilih karaktermu</b>
@@ -471,6 +503,7 @@ function Biodata({ user, setUser }) {
   );
 }
 
+// menampilkan pengendali pindah halaman pada daftar yang dibagi server
 export function Pagination({ page, more, change }) {
   if (page === 1 && !more) return null;
   return <nav aria-label="Halaman hasil">
@@ -480,6 +513,7 @@ export function Pagination({ page, more, change }) {
   </nav>;
 }
 
+// menampilkan posisi teratas pada halaman pertama dan daftar peringkat siswa
 export function Podium({ ranking, firstPage = true }) {
   const baris = (r, ket) => (
     <div key={r.id ?? r.peringkat} className={r.saya ? "peringkat saya" : "peringkat"}>

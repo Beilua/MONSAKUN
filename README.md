@@ -15,7 +15,7 @@ Salin `.env.example` menjadi `.env`. Isi `ADMIN_PASSWORD` (12–256 karakter) un
 Buka http://127.0.0.1:3000. Mode lokal mengikat server ke alamat loopback dan menyimpan data di `data/db-v3.json`.
 
 Untuk mencoba dengan akun contoh, atur `LOCAL_DEMO=1` dan gunakan file data baru (misalnya `DATA_FILE=data/demo.json`). Jika `ADMIN_PASSWORD` kosong, demo memakai sandi guru di bawah ini.
-- Siswa: NIS 000123, sandi siswa123
+- Siswa: nama Siswa Contoh, sandi siswa123
 - Guru: guru, sandi guru123
 
 Jika data lama masih memakai sandi guru demo, atur `ADMIN_USER` sesuai akun lama dan isi `ADMIN_PASSWORD` baru. Startup akan mengganti sandi lama dan pengguna harus masuk kembali.
@@ -27,9 +27,11 @@ Satu proses dapat membuka setiap file data lokal. Jika proses berhenti paksa dan
 
 Setelah mengubah file di folder client/, jalankan lagi `npm run build`.
 
+Siswa masuk menggunakan nama yang tercatat di akun. Nama siswa harus unik. Tambahkan nama belakang atau inisial jika ada nama yang sama. Jika nama siswa diubah, gunakan nama terbaru untuk masuk.
+
 ## 2. Simpan data di cloud (Supabase)
 1. Buat proyek di supabase.com.
-2. Buka SQL Editor, jalankan isi `supabase.sql` sebelum menjalankan server versi ini. Skrip bisa dijalankan ulang dan mempertahankan data yang ada. Jika indeks unik gagal dibuat, periksa nomor soal ganda pada level yang sama atau baris progres ganda untuk pasangan siswa dan soal. Selesaikan duplikatnya sebelum menjalankan ulang; transaksi gagal tidak mengubah tabel.
+2. Buka SQL Editor, jalankan isi `supabase.sql` sebelum menjalankan server versi ini. Skrip bisa dijalankan ulang dan mempertahankan data yang ada. Jika indeks unik gagal dibuat, periksa nama siswa yang sama, nomor soal ganda pada level yang sama atau baris progres ganda untuk pasangan siswa dan soal. Selesaikan duplikatnya sebelum menjalankan ulang; transaksi gagal tidak mengubah tabel.
 3. Salin `.env.example` menjadi `.env`, isi:
    - SUPABASE_URL: Project URL (HTTPS di production)
    - SUPABASE_SERVICE_KEY: secret key / service_role (RAHASIA, jangan taruh di client atau GitHub)

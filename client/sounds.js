@@ -1,3 +1,4 @@
+// memilih dan memutar efek suara untuk interaksi antarmuka dan kejadian permainan
 const cues = {
   click: ["click-1", "click-2"],
   navigate: ["footstep-1"],
@@ -13,6 +14,7 @@ const lastClip = new Map();
 let active;
 let lastInteraction = -Infinity;
 
+// memilih klip suara untuk kejadian dan menghindari pengulangan klip terakhir jika ada pilihan lain
 export function playCue(cue) {
   const interaction = ["click", "navigate", "card"].includes(cue);
   const now = performance.now();

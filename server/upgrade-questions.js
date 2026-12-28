@@ -1,3 +1,4 @@
+// menjalankan pratinjau atau penerapan pembaruan bank soal pada kelas yang dipilih
 import { loadEnv } from "./load-env.js";
 import { legacyCopyId } from "./data-format.js";
 import { createStore } from "./store.js";
@@ -18,6 +19,7 @@ if (!kelas?.trim() || kelas.startsWith("--") || (flag && flag !== "--apply") || 
     const latest = new Map(buatSoal().map((question) => [question.id, question]));
     const existingIds = new Set((await store.list("questions", { kelas })).map((q) => q.id));
     const older = new Map(soalLama().map((q) => [q.id, q]));
+    // menyiapkan revisi soal beserta pembanding versi bawaan agar perubahan guru tetap terlindungi
     const revisions = soalSebelumnya().map((previous) => {
       const originalId = previous.id;
       const copyId = legacyCopyId(kelas, originalId);

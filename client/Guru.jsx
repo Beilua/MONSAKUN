@@ -1,9 +1,10 @@
+// menyediakan ruang guru untuk mengelola siswa dan bank soal serta meninjau skor dan hasil survei kelas
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { Ikon, Pagination, Podium } from "./Siswa.jsx";
 import TeacherSurveyResults from "./TeacherSurveyResults.jsx";
 
-const SISWA_KOSONG = { username: "", nama: "", password: "" };
+const SISWA_KOSONG = { nama: "", password: "" };
 import TeacherProblem from "./TeacherProblem.jsx";
 
 const MENU_GURU = [
@@ -32,10 +33,13 @@ export default function Guru({ user, keluar }) {
   const addProblem = useRef(null);
   const [pesan, setPesan] = useState("");
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
+  // simpan penanda permintaan terbaru untuk tabel siswa dan tabel soal
   const studentRequest = useRef(0);
   const questionRequest = useRef(0);
 
+  // arahkan keluar ketika sesi habis dan tampilkan pesan untuk kesalahan lainnya
   const gagal = (e) => (e.status === 401 ? keluar() : setPesan(e.message));
+  // mengambil halaman data siswa dan mengabaikan respons lama jika sudah ada permintaan yang lebih baru
   const muatSiswa = useCallback(async () => {
     const request = ++studentRequest.current;
     try {
@@ -46,6 +50,7 @@ export default function Guru({ user, keluar }) {
       setStudentMore(result.more);
     } catch (error) { if (request === studentRequest.current) gagal(error); }
   }, [cari, studentPage]);
+  // mengambil bank soal sesuai level dan halaman yang sedang dipilih
   const muatSoal = useCallback(async () => {
     const request = ++questionRequest.current;
     try {
@@ -58,6 +63,7 @@ export default function Guru({ user, keluar }) {
       setLoadedQuestionLevel(level);
     } catch (error) { if (request === questionRequest.current) gagal(error); }
   }, [level, questionPage]);
+  // muat data sesuai tab agar halaman memakai data yang sedang diperlukan
   useEffect(() => { if (tab === "siswa" || tab === "skor") muatSiswa(); }, [muatSiswa, tab]);
   useEffect(() => { if (tab === "soal") muatSoal(); }, [muatSoal, tab, questionEpoch]);
 
@@ -75,6 +81,7 @@ export default function Guru({ user, keluar }) {
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const input = (k, label, extra = {}) => <label className="field">{label}<input value={form[k] ?? ""} onChange={ubah(k)} {...extra} /></label>;
 
+  // menambah atau memperbarui akun siswa lalu memuat ulang tabel
   async function simpan(e) {
     e.preventDefault();
     try {
@@ -84,6 +91,7 @@ export default function Guru({ user, keluar }) {
     } catch (err) { gagal(err); }
   }
 
+  // menutup keadaan editor yang aktif ketika guru berpindah menu
   function bukaTab(next) {
     if (next === tab) return;
     if (problem && !window.confirm("Keluar dari editor? Perubahan yang belum disimpan akan hilang.")) return;
@@ -95,6 +103,7 @@ export default function Guru({ user, keluar }) {
     requestAnimationFrame(() => addProblem.current?.focus());
   }
 
+  // menyegarkan bank soal setelah editor berhasil menyimpan perubahan
   function selesaiSoal(question, edited) {
     tutupEditor();
     setLevel(question.level);
@@ -103,12 +112,14 @@ export default function Guru({ user, keluar }) {
     setQuestionEpoch((value) => value + 1);
     setPesan(edited ? `Perubahan soal ${question.nomor} tersimpan.` : `Soal ${question.nomor} sudah tersedia untuk kelas ${user.kelas}.`);
   }
+  // meminta konfirmasi sebelum menghapus siswa atau mengarsipkan soal
   async function hapus(jenis, id, nama) {
     const confirm = jenis === "students" ? `Hapus ${nama}? Data nilainya ikut terhapus.` : `Arsipkan ${nama}?`;
     if (!window.confirm(confirm)) return;
     try { await api(`/admin/${jenis}/${id}`, "DELETE"); jenis === "students" ? muatSiswa() : muatSoal(); }
     catch (err) { gagal(err); }
   }
+  // mengambil seluruh halaman data skor untuk diekspor sebagai berkas csv
   async function unduh() {
     const semua = [];
     try {
@@ -118,9 +129,10 @@ export default function Guru({ user, keluar }) {
         if (!result.more) break;
       }
     } catch (error) { gagal(error); return; }
+    // siapkan nilai csv dengan pengutipan dan cegah awalan tertentu dibaca sebagai rumus
     const aman = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-    const csv = [["Peringkat", "NIS", "Nama", "Kelas", "Rata-rata", "Total poin", "Soal selesai", "Salah"],
-      ...semua.map((s) => [s.peringkat, s.username, s.nama, s.kelas, s.rata, s.skor, s.selesai, s.salah])]
+    const csv = [["Peringkat", "Nama", "Kelas", "Rata-rata", "Total poin", "Soal selesai", "Salah"],
+      ...semua.map((s) => [s.peringkat, s.nama, s.kelas, s.rata, s.skor, s.selesai, s.salah])]
       .map((r) => r.map(aman).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
@@ -156,7 +168,7 @@ export default function Guru({ user, keluar }) {
             <form className="kartu" onSubmit={simpan}>
               <h2>{form.id ? "Ubah siswa" : "Tambah siswa"}</h2>
               <div className="grid">
-                {input("username", "NIS", { required: true })}{input("nama", "Nama", { required: true })}
+                {input("nama", "Nama", { required: true, maxLength: 80 })}
                 <label className="field">Kelas<input value={user.kelas} readOnly /></label>
                 {input("password", form.id ? "Sandi baru (boleh kosong)" : "Kata sandi (min. 6)", { type: "password", autoComplete: "new-password" })}
               </div>
@@ -164,17 +176,18 @@ export default function Guru({ user, keluar }) {
             </form>
           )}
 
+          {/* tab siswa menyediakan pencarian dan pengelolaan akun kelas */}
           {tab === "siswa" && (
             <section className="kartu">
               <div className="baris">
-                <input aria-label="Cari siswa" placeholder="Cari nama atau NIS" value={cari} onChange={(e) => { setCari(e.target.value); setStudentPage(1); }} />
+                <input aria-label="Cari siswa" placeholder="Cari nama siswa" value={cari} onChange={(e) => { setCari(e.target.value); setStudentPage(1); }} />
                 <button onClick={() => setForm(SISWA_KOSONG)}>Tambah siswa</button>
                 <button onClick={unduh}>Unduh nilai (CSV)</button>
               </div>
               <div className="gulir"><table>
-                <thead><tr><th>#</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Rata-rata</th><th>Total</th><th>Selesai</th><th>Salah</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Rata-rata</th><th>Total</th><th>Selesai</th><th>Salah</th><th>Aksi</th></tr></thead>
                 <tbody>{students.map((s) => (
-                  <tr key={s.id}><td>{s.peringkat ?? "-"}</td><td>{s.username}</td><td>{s.nama}</td><td>{s.kelas}</td><td>{s.rata}</td><td>{s.skor}</td><td>{s.selesai}</td><td>{s.salah}</td>
+                  <tr key={s.id}><td>{s.peringkat ?? "-"}</td><td>{s.nama}</td><td>{s.kelas}</td><td>{s.rata}</td><td>{s.skor}</td><td>{s.selesai}</td><td>{s.salah}</td>
                     <td><button onClick={() => setForm({ ...s, password: "" })}>Ubah</button> <button onClick={() => hapus("students", s.id, s.nama)}>Hapus</button></td></tr>
                 ))}</tbody>
               </table></div>
@@ -182,6 +195,7 @@ export default function Guru({ user, keluar }) {
             </section>
           )}
 
+          {/* bank soal menampilkan soal per level dengan tindakan ubah dan arsip */}
           {tab === "soal" && !problem && (
             <section className="kartu">
               <div className="baris">
@@ -210,9 +224,11 @@ export default function Guru({ user, keluar }) {
             </section>
           )}
 
+          {/* tab survei menampilkan distribusi jawaban siswa */}
           {tab === "survei" && (
             <TeacherSurveyResults surveys={surveys} error={pesan} />
           )}
+          {/* tab skor menyediakan rekap siswa dan tombol ekspor */}
           {tab === "skor" && <>
             <Podium ranking={students} firstPage={studentPage === 1} />
             <Pagination page={studentPage} more={studentMore} change={setStudentPage} />

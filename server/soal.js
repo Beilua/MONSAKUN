@@ -1,4 +1,5 @@
-// Each row follows the workbook order: topic, mission, cards, routes, choices, answer, feedback.
+// menyimpan bank soal bawaan dari bilangan cacah hingga pecahan dalam lima level
+// menyimpan urutan data setiap baris dari topik dan misi hingga jawaban dan umpan balik
 const bank = [
   ["Penjumlahan", "Buat cerita untuk 5 + 3.", ["Kakak memberi Ani 3 apel lagi.", "Sekarang apel Ani ada __ buah.", "Ani punya 5 apel.", "Ibu memberi Ani 3 apel lagi.", "Ani memakan 3 apel."], ["CDB", "CAB"], ["8", "10", "2"], "8", "Hebat! Diberi lagi artinya ditambah. 5 + 3 = 8."],
   ["Pengurangan", "Buat cerita untuk 9 − 4.", ["Sisa kelereng Budi ada __ butir.", "Kelereng Budi sekarang tinggal __ butir.", "Dodi memberi Budi 4 kelereng.", "Budi memberikan 4 kelereng kepada Dodi.", "Budi punya 9 kelereng."], ["EDA", "EDB"], ["13", "4", "5"], "5", "Keren! Diberikan kepada teman artinya berkurang. 9 − 4 = 5."],
@@ -52,6 +53,7 @@ const bank = [
   ["Luas", "Buat cerita tentang luas buku Ani 12 kartu dan buku Beni 15 kartu.", ["Buku Beni ditutup pas oleh 9 kartu yang sama besar.", "Buku Ani ditutup pas oleh 12 kartu.", "Buku yang lebih luas adalah milik __.", "Buku Beni ditutup pas oleh 15 kartu yang sama besar.", "Buku yang permukaannya lebih luas adalah milik __."], ["BDC", "BDE", "DBC", "DBE"], ["Ani", "sama luas", "Beni"], "Beni", "Pintar! 15 kartu lebih banyak daripada 12 kartu."],
 ];
 
+// mengubah baris data menjadi soal siap simpan dengan identitas nomor dan level
 export function buatSoal() {
   return bank.map(([topik, model, cards, routes, pilihan, jawaban, umpan_balik], index) => {
     const level = Math.floor(index / 10) + 1;

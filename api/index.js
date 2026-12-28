@@ -1,3 +1,4 @@
+// menyiapkan layanan api untuk lingkungan vercel dan meneruskan permintaan ke aplikasi server
 import { createApp } from "../server/app.js";
 import { createAuth } from "../server/auth.js";
 import { readConfig } from "../server/config.js";

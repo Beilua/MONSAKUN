@@ -1,3 +1,4 @@
+// menampilkan pilihan jawaban dalam satu kelompok radio agar siswa hanya dapat memilih satu jawaban
 export default function AnswerChoices({ options, value, onChange, disabled }) {
   return (
     <fieldset className="answer-options" disabled={disabled}>

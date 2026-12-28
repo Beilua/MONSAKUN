@@ -1,8 +1,9 @@
+// merender animasi teman dan aksesori serta menampilkan petunjuk sesuai keadaan permainan
 import { useState } from "react";
 import { accessoryImage, useStudentPlay } from "./StudentPlay.jsx";
 import { PETS } from "../shared/companions.js";
 
-// Top-left of the visible accessory pixels on each 16px idle frame.
+// menyimpan posisi sudut kiri atas aksesori untuk setiap bingkai animasi teman
 const placements = {
   cat: [[8, 0], [3, 6], [3, -1], [3, -2], [2, 10]],
   chicken: [[8, 0], [3, 4], [3, -2], [3, -2], [2, 9]],
@@ -16,6 +17,7 @@ const accessoryBounds = {
   "syal-hijau": [4, 6, 9],
 };
 
+// menumpuk gambar aksesori pada posisi yang mengikuti bingkai animasi teman
 export function Sprite({ pet = PETS[0], happy = false }) {
   const equipped = useStudentPlay()?.equipped;
   const image = pet.id + (happy ? "-happy" : "");

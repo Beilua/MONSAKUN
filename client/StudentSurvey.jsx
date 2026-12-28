@@ -1,3 +1,4 @@
+// menampilkan formulir suara petualang di permainan dan daftar survei di halaman tersendiri
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "./api.js";
 import { Sprite } from "./Companion.jsx";
@@ -17,6 +18,7 @@ export default function StudentSurvey({ survey, companion, onSubmit, fromGamepla
     if (!optional) heading.current?.focus();
   }, [optional]);
 
+  // mengirim satu opsi terpilih dan menampilkan kesalahan bila penyimpanan gagal
   async function send(event) {
     event.preventDefault();
     if (answer === null || saving) return;
@@ -62,6 +64,7 @@ export default function StudentSurvey({ survey, companion, onSubmit, fromGamepla
   );
 }
 
+// memilih survei dari daftar atau membuka survei yang disarankan oleh status server
 export function StudentSurveyPage({ status, error, companion, onSubmit }) {
   const [selected, setSelected] = useState(null);
   if (!status) {

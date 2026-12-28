@@ -1,3 +1,4 @@
+// menghubungkan konfigurasi penyimpanan autentikasi dan server serta mengatur kesiapan layanan
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { createApp } from "./app.js";
@@ -22,12 +23,14 @@ export async function startServer(env = process.env) {
     return run;
   }
 
+  // menjadwalkan pembersihan sesi dan catatan pembatasan yang kedaluwarsa
   function startMaintenance() {
     const cleanup = maintain(() => store.removeExpiredSessions(Date.now()), 3600e3);
     maintain(auth.bersihkanBatas, 60e3);
     void cleanup();
   }
 
+  // memeriksa skema dan menyiapkan data awal dengan jeda bertambah jika layanan belum tersedia
   async function initializeCloud() {
     let wait = 250;
     while (!stopped.signal.aborted) {
@@ -56,6 +59,7 @@ export async function startServer(env = process.env) {
     }
   }
 
+  // menghentikan pekerjaan berkala dan melepaskan kunci penyimpanan saat server ditutup
   server.once("close", () => {
     ready = false;
     stopped.abort();
